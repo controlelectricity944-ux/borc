@@ -2,7 +2,7 @@
 <html lang="az">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#0f172a" />
   <title>12 Bina — Elektrik Borc Nəzarəti</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg" />
@@ -15,899 +15,751 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://unpkg.com/lucide@latest"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <style>
     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
-    .no-scrollbar::-webkit-scrollbar { display: none; }
-    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    /* 16px: iPhone xanaya basanda ekranı böyütməsin */
+    input, select { font-size: 16px; }
   </style>
 </head>
 <body class="bg-slate-50 text-slate-800 min-h-screen pb-24">
 
-  <!-- Üst Başlıq -->
-  <header class="bg-white/90 backdrop-blur border-b border-slate-200 sticky top-0 z-30">
-    <div class="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
+  <!-- GİRİŞ / QEYDİYYAT EKRANI -->
+  <div id="authScreen" class="hidden min-h-screen flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-5 shadow-xl space-y-4">
       <div class="flex items-center gap-2.5">
-        <img src="favicon.svg" alt="" class="w-10 h-10 rounded-2xl shadow-sm" />
+        <img src="favicon.svg" alt="" class="w-10 h-10 rounded-2xl" />
         <div>
-          <h1 class="text-base font-bold text-slate-900 leading-tight">12 Bina Elektrik</h1>
+          <h1 class="text-base font-bold text-slate-900">12 Bina Elektrik</h1>
           <p class="text-[11px] text-slate-500">Borc və Ödəniş Nəzarəti</p>
         </div>
       </div>
-
-      <div id="authHeader" class="flex items-center gap-2"></div>
-    </div>
-  </header>
-
-  <main class="max-w-5xl mx-auto px-4 pt-5 space-y-5">
-
-    <!-- Ümumi Statistik Kartlar -->
-    <section class="grid grid-cols-3 gap-3">
-      <div class="bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-sm">
-        <div class="flex items-center gap-1.5 text-slate-500 text-xs font-medium mb-1">
-          <i data-lucide="file-text" class="w-3.5 h-3.5 text-indigo-500"></i>
-          <span>Ümumi Borc</span>
+      <div class="grid grid-cols-2 gap-1 bg-slate-100 rounded-xl p-1 text-sm font-semibold">
+        <button id="tabLogin" onclick="authTab('login')" class="py-2 rounded-lg">Giriş</button>
+        <button id="tabReg" onclick="authTab('reg')" class="py-2 rounded-lg">Qeydiyyat</button>
+      </div>
+      <form onsubmit="event.preventDefault(); submitAuth(this)" class="space-y-3">
+        <input id="authName" type="text" maxlength="40" placeholder="Ad, soyad" autocomplete="username" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300" />
+        <input id="authPin" type="password" inputmode="numeric" maxlength="4" placeholder="4 rəqəmli kod" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300" />
+        <div id="regFields" class="space-y-3">
+          <input id="authPin2" type="password" inputmode="numeric" maxlength="4" placeholder="Kodu təkrar yazın" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300" />
+          <div>
+            <p class="text-xs text-slate-500 mb-1.5">Binanızı seçin (bir neçə ola bilər):</p>
+            <div id="regBuildings" class="flex flex-wrap gap-1.5"></div>
+          </div>
         </div>
-        <div id="statTotalDebt" class="text-lg sm:text-2xl font-bold text-slate-900">0 ₼</div>
-      </div>
-      <div class="bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-sm">
-        <div class="flex items-center gap-1.5 text-slate-500 text-xs font-medium mb-1">
-          <i data-lucide="check-circle-2" class="w-3.5 h-3.5 text-emerald-500"></i>
-          <span>Ödənilən</span>
-        </div>
-        <div id="statTotalPaid" class="text-lg sm:text-2xl font-bold text-emerald-600">0 ₼</div>
-      </div>
-      <div class="bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-sm">
-        <div class="flex items-center gap-1.5 text-slate-500 text-xs font-medium mb-1">
-          <i data-lucide="alert-circle" class="w-3.5 h-3.5 text-rose-500"></i>
-          <span>Qalıq Borc</span>
-        </div>
-        <div id="statTotalRemaining" class="text-lg sm:text-2xl font-bold text-rose-600">0 ₼</div>
-      </div>
-    </section>
-
-    <!-- Ümumi Progress Bar -->
-    <section class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm">
-      <div class="flex items-center justify-between text-xs font-medium mb-2">
-        <span class="text-slate-600 flex items-center gap-1.5">
-          <i data-lucide="bar-chart-3" class="w-4 h-4 text-indigo-500"></i>
-          <span id="progressLabel">Bütün 12 bina üzrə ödəniş faizi</span>
-        </span>
-        <span id="progressPercent" class="text-indigo-700 font-bold">0%</span>
-      </div>
-      <div class="w-full h-3 bg-slate-100 rounded-full overflow-hidden">
-        <div id="progressBar" class="h-full bg-gradient-to-r from-indigo-500 to-emerald-500 rounded-full transition-all duration-500" style="width: 0%"></div>
-      </div>
-    </section>
-
-    <!-- Filtr və Əməliyyat Düymələri -->
-    <section class="flex flex-wrap items-center justify-between gap-2">
-      <div class="flex flex-wrap items-center gap-2">
-        <button id="btnFilterAll" onclick="setFilter('all')" class="px-3.5 py-2 rounded-xl text-xs font-semibold transition flex items-center gap-1.5">
-          <i data-lucide="layout-grid" class="w-3.5 h-3.5"></i> Bütün Binalar
-        </button>
-        <button id="btnFilterMine" onclick="setFilter('mine')" class="hidden px-3.5 py-2 rounded-xl text-xs font-semibold transition flex items-center gap-1.5">
-          <i data-lucide="building-2" class="w-3.5 h-3.5"></i> Mənim Binalarım
-        </button>
-        <button id="btnFilterCombine" onclick="setFilter('combine')" class="px-3.5 py-2 rounded-xl text-xs font-semibold transition flex items-center gap-1.5">
-          <i data-lucide="layers" class="w-3.5 h-3.5"></i> Binaları Birləşdir
-        </button>
-      </div>
-
-      <div id="adminQuickActions" class="flex flex-wrap items-center gap-2"></div>
-    </section>
-
-    <!-- Birləşdirmə Çipləri -->
-    <section id="combinePanel" class="hidden bg-indigo-50/70 border border-indigo-200 rounded-2xl p-3.5">
-      <div class="flex items-center justify-between mb-2">
-        <p class="text-xs font-semibold text-indigo-900">Birləşdirmək istədiyiniz binaları seçin:</p>
-        <button onclick="clearCombine()" class="text-[11px] font-medium text-indigo-600 hover:underline">Təmizlə</button>
-      </div>
-      <div id="combineChips" class="flex flex-wrap gap-1.5"></div>
-    </section>
-
-    <!-- Binalar Siyahısı -->
-    <section id="buildingsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5"></section>
-
-  </main>
-
-  <!-- MODAL: Giriş (Ad + 4 rəqəmli PIN) -->
-  <div id="loginModal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-    <div class="bg-white rounded-3xl max-w-sm w-full p-5 shadow-xl space-y-4">
-      <div class="flex items-center justify-between">
-        <h2 class="text-lg font-bold text-slate-900 flex items-center gap-2">
-          <i data-lucide="key-round" class="w-5 h-5 text-indigo-600"></i> Giriş
-        </h2>
-        <button onclick="closeModal('loginModal')" class="p-1.5 rounded-xl hover:bg-slate-100 text-slate-500">
-          <i data-lucide="x" class="w-5 h-5"></i>
-        </button>
-      </div>
-      <p class="text-xs text-slate-500">Adınızı və 4 rəqəmli kodu daxil edin. Bu telefonda yadda qalacaq.</p>
-      <div class="space-y-3">
-        <input id="loginName" type="text" placeholder="Ad" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm" />
-        <input id="loginPin" type="password" inputmode="numeric" maxlength="4" placeholder="4 rəqəmli PIN" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm" />
-        <p id="loginError" class="hidden text-xs text-rose-600 font-medium"></p>
-        <button onclick="handleLogin()" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white py-2.5 rounded-xl text-sm font-semibold transition">Daxil ol</button>
-      </div>
-      
+        <p id="authError" class="hidden text-xs text-rose-600 font-medium"></p>
+        <button id="authSubmit" class="w-full bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white py-2.5 rounded-xl text-sm font-semibold">Daxil ol</button>
+      </form>
+      <a href="https://wa.me/994504904009?text=Salam%2C%20kodumu%20unutmu%C5%9Fam.%20Ad%C4%B1m%3A%20" target="_blank" rel="noopener" class="block text-center text-xs font-semibold text-emerald-700">Kodu unutmusunuz? Pervinə WhatsApp-da yazın</a>
     </div>
   </div>
 
-  <!-- MODAL: Bina Detalları (Borclar və Ödənişlər) -->
-  <div id="buildingModal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
-    <div class="bg-white rounded-t-3xl sm:rounded-3xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-xl overflow-hidden">
-      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
-        <div>
-          <h2 id="bmTitle" class="text-lg font-bold text-slate-900">Bina 1</h2>
-          <p id="bmSub" class="text-xs text-slate-500">Abonent / Sayğac</p>
+  <div id="app" class="hidden">
+    <header class="bg-white/90 backdrop-blur border-b border-slate-200 sticky top-0 z-30">
+      <div class="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5">
+          <img src="favicon.svg" alt="" class="w-10 h-10 rounded-2xl shadow-sm" />
+          <div>
+            <h1 class="text-base font-bold text-slate-900 leading-tight">12 Bina Elektrik</h1>
+            <p class="text-[11px] text-slate-500">Borc və Ödəniş Nəzarəti</p>
+          </div>
         </div>
-        <button onclick="closeModal('buildingModal')" class="p-2 rounded-xl hover:bg-slate-100 text-slate-500">
-          <i data-lucide="x" class="w-5 h-5"></i>
-        </button>
+        <div id="authHeader" class="flex items-center gap-2"></div>
       </div>
+    </header>
 
-      <div class="p-5 overflow-y-auto space-y-5 flex-1">
-        <!-- Bina Xülasə -->
-        <div id="bmSummary" class="grid grid-cols-3 gap-2.5"></div>
+    <main class="max-w-5xl mx-auto px-4 pt-5 space-y-4">
+      <section id="stats" class="grid grid-cols-3 gap-3"></section>
+      <section id="generalCard"></section>
+      <section id="actions" class="flex flex-wrap gap-2"></section>
+      <section id="filters" class="flex flex-wrap gap-2"></section>
+      <section id="combinePanel" class="hidden bg-indigo-50/70 border border-indigo-200 rounded-2xl p-3.5">
+        <p class="text-xs font-semibold text-indigo-900 mb-2">Birləşdirmək istədiyiniz binaları seçin:</p>
+        <div id="combineChips" class="flex flex-wrap gap-1.5"></div>
+      </section>
+      <section id="buildingsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5"></section>
+    </main>
+  </div>
 
-        <!-- Əməliyyat Düymələri -->
-        <div id="bmActions" class="flex flex-wrap gap-2"></div>
-
-        <!-- Borc Bildirişləri -->
-        <div>
-          <h3 class="text-sm font-bold text-slate-800 mb-2 flex items-center gap-1.5">
-            <i data-lucide="file-text" class="w-4 h-4 text-indigo-500"></i> Borc Bildirişləri
-          </h3>
-          <div id="bmDebtsList" class="space-y-2"></div>
-        </div>
-
-        <!-- Ödəniş Tarixçəsi -->
-        <div>
-          <h3 class="text-sm font-bold text-slate-800 mb-2 flex items-center gap-1.5">
-            <i data-lucide="history" class="w-4 h-4 text-emerald-500"></i> Ödəniş Tarixçəsi
-          </h3>
-          <div id="bmPaymentsList" class="space-y-2"></div>
-        </div>
+  <!-- Ümumi pəncərə (bütün formalar burada açılır) -->
+  <div id="modal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center sm:p-4">
+    <div class="bg-white rounded-t-3xl sm:rounded-3xl max-w-lg w-full max-h-[92vh] flex flex-col shadow-xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-2">
+        <h2 id="modalTitle" class="text-base font-bold text-slate-900"></h2>
+        <button onclick="closeModal()" class="p-1.5 rounded-xl hover:bg-slate-100 text-slate-500"><i data-lucide="x" class="w-5 h-5"></i></button>
       </div>
+      <div id="modalBody" class="p-5 overflow-y-auto space-y-3 text-sm"></div>
     </div>
   </div>
 
-  <!-- MODAL: Borc Əlavə / Redaktə (Admin/Super Admin) -->
-  <div id="debtModal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-[60] flex items-center justify-center p-4">
-    <div class="bg-white rounded-3xl max-w-sm w-full p-5 shadow-xl space-y-3.5">
-      <div class="flex items-center justify-between">
-        <h2 id="debtModalTitle" class="text-base font-bold text-slate-900">Borc Bildirişi Əlavə Et</h2>
-        <button onclick="closeModal('debtModal')" class="p-1.5 rounded-xl hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button>
-      </div>
-      <input type="hidden" id="debtEditId" />
-      <div class="space-y-2.5 text-sm">
-        <label class="block">
-          <span class="text-xs text-slate-500">Bina</span>
-          <select id="debtBuilding" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300"></select>
-        </label>
-        <label class="flex items-center gap-2 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
-          <input id="debtIsOld" type="checkbox" onchange="toggleOldDebt()" class="w-4 h-4" />
-          <span class="text-xs font-semibold text-amber-800">Köhnə borc (əvvəldən qalan)</span>
-        </label>
-        <label id="debtMonthWrap" class="block">
-          <span class="text-xs text-slate-500">Ay / İl</span>
-          <input id="debtMonth" type="text" placeholder="Məs: Dekabr 2026" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300" />
-        </label>
-        <label class="block">
-          <span class="text-xs text-slate-500">Məbləğ (AZN)</span>
-          <input id="debtAmount" type="number" step="0.01" placeholder="0.00" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300" />
-        </label>
-        <label id="debtDueWrap" class="block">
-          <span class="text-xs text-slate-500">Son ödəmə tarixi</span>
-          <input id="debtDue" type="date" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300" />
-        </label>
-        <button onclick="saveDebt()" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white py-2.5 rounded-xl font-semibold mt-1">Yadda saxla</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- MODAL: Ödəniş və Qəbz Əlavə Et (Komendant / Admin) -->
-  <div id="paymentModal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-[60] flex items-center justify-center p-4">
-    <div class="bg-white rounded-3xl max-w-sm w-full p-5 shadow-xl space-y-3.5">
-      <div class="flex items-center justify-between">
-        <h2 id="payModalTitle" class="text-base font-bold text-slate-900">Ödəniş və Qəbz Əlavə Et</h2>
-        <button onclick="closeModal('paymentModal')" class="p-1.5 rounded-xl hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button>
-      </div>
-      <input type="hidden" id="payEditId" />
-      <div class="space-y-2.5 text-sm">
-        <label class="block">
-          <span class="text-xs text-slate-500">Bina</span>
-          <select id="payBuilding" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300"></select>
-        </label>
-        <label class="block">
-          <span class="text-xs text-slate-500">Ödənilən məbləğ (AZN)</span>
-          <input id="payAmount" type="number" step="0.01" placeholder="0.00" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300" />
-        </label>
-        <label class="block">
-          <span class="text-xs text-slate-500">Ödəniş tarixi</span>
-          <input id="payDate" type="date" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300" />
-        </label>
-        <label class="block">
-          <span class="text-xs text-slate-500">Qeyd (istəyə bağlı)</span>
-          <input id="payNote" type="text" placeholder="Məs: MilliÖn / Kapital Bank" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300" />
-        </label>
-        <label class="block">
-          <span class="text-xs text-slate-500">Qəbz: şəkil və ya PDF (PDF ən çox 3 MB)</span>
-          <input id="payReceiptFile" type="file" accept="image/*,application/pdf" class="mt-1 w-full text-xs text-slate-500 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-emerald-50 file:text-emerald-700 file:font-semibold" />
-        </label>
-        <div id="payPreviewWrap" class="hidden">
-          <img id="payPreviewImg" class="w-full h-28 object-cover rounded-xl border border-slate-200" />
-          <p id="payPreviewPdf" class="hidden text-xs font-semibold text-emerald-700 bg-emerald-50 rounded-xl px-3 py-2 break-all"></p>
-        </div>
-        <button onclick="savePayment()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white py-2.5 rounded-xl font-semibold mt-1">Ödənişi yadda saxla</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- MODAL: Qəbzə Bax -->
-  <div id="receiptModal" class="hidden fixed inset-0 bg-slate-900/80 z-[70] flex items-center justify-center p-4" onclick="closeModal('receiptModal')">
+  <!-- Qəbz -->
+  <div id="receiptModal" class="hidden fixed inset-0 bg-slate-900/80 z-[70] flex items-center justify-center p-3" onclick="hide('receiptModal')">
     <div class="bg-white rounded-3xl max-w-md w-full p-3 shadow-2xl" onclick="event.stopPropagation()">
       <div class="flex items-center justify-between px-2 pb-2">
-        <span class="text-xs font-bold text-slate-700">Ödəniş Qəbzi</span>
-        <button onclick="closeModal('receiptModal')" class="p-1 rounded-lg hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button>
+        <span class="text-xs font-bold text-slate-700">Qəbz (böyütmək üçün şəklə basın)</span>
+        <button onclick="hide('receiptModal')" class="p-1 rounded-lg hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button>
       </div>
-      <img id="receiptFullImg" class="w-full rounded-2xl border border-slate-200 max-h-[75vh] object-contain bg-slate-50" />
-      <div id="receiptPdfPages" class="hidden max-h-[75vh] overflow-y-auto space-y-2 bg-slate-100 rounded-2xl p-2"></div>
+      <div id="receiptImgBox" class="max-h-[72vh] overflow-auto rounded-2xl border border-slate-200 bg-slate-50">
+        <img id="receiptImg" alt="Qəbz" class="w-full cursor-zoom-in" onclick="this.classList.toggle('w-full'); this.classList.toggle('w-[250%]'); this.classList.toggle('max-w-none')" />
+      </div>
+      <div id="receiptPdf" class="hidden max-h-[72vh] overflow-auto space-y-2 bg-slate-100 rounded-2xl p-2"></div>
       <a id="receiptDownload" class="mt-2 block text-center bg-emerald-600 text-white py-2.5 rounded-xl text-sm font-semibold">Qəbzi yüklə</a>
     </div>
   </div>
 
-  <!-- MODAL: Bina adları (Admin) -->
-  <div id="namesModal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-[60] flex items-center justify-center p-4">
-    <div class="bg-white rounded-3xl max-w-sm w-full max-h-[90vh] flex flex-col shadow-xl overflow-hidden">
-      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
-        <h2 class="text-base font-bold text-slate-900">Bina adları</h2>
-        <button onclick="closeModal('namesModal')" class="p-1.5 rounded-xl hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button>
-      </div>
-      <div class="p-5 overflow-y-auto space-y-3">
-        <p class="text-xs text-slate-500">Yalnız nömrəni yazın, məsələn: 4 və ya 4a</p>
-        <div id="namesList" class="space-y-2"></div>
-        <button id="btnSaveNames" onclick="saveNames()" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white py-2.5 rounded-xl text-sm font-semibold">Yadda saxla</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- MODAL: İstifadəçi İdarəetməsi (Admin/Super Admin) -->
-  <div id="usersModal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-[60] flex items-center justify-center p-4">
-    <div class="bg-white rounded-3xl max-w-lg w-full max-h-[90vh] flex flex-col shadow-xl overflow-hidden">
-      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
-        <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
-          <i data-lucide="users" class="w-5 h-5 text-indigo-600"></i> İstifadəçilər və Rollar
-        </h2>
-        <button onclick="closeModal('usersModal')" class="p-1.5 rounded-xl hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button>
-      </div>
-      <div class="p-5 overflow-y-auto space-y-4">
-        <div id="usersList" class="space-y-2"></div>
-
-        <div class="border-t border-slate-200 pt-4 space-y-2.5 text-sm">
-          <h3 class="text-xs font-bold text-slate-700 uppercase">Yeni istifadəçi əlavə et</h3>
-          <div class="grid grid-cols-2 gap-2">
-            <input id="newUserName" type="text" placeholder="Ad" class="px-3 py-2 rounded-xl border border-slate-300" />
-            <input id="newUserPin" type="text" inputmode="numeric" maxlength="4" placeholder="4 rəqəm PIN" class="px-3 py-2 rounded-xl border border-slate-300" />
-          </div>
-          <select id="newUserRole" class="w-full px-3 py-2 rounded-xl border border-slate-300">
-            <option value="komendant">Komendant (Yalnız ödəniş/qəbz)</option>
-            <option value="admin">Admin (Tam redaktə)</option>
-          </select>
-          <div>
-            <p class="text-[11px] text-slate-500 mb-1.5">Baxdığı binaları seçin:</p>
-            <div id="newUserBuildings" class="flex flex-wrap gap-1.5"></div>
-          </div>
-          <button onclick="addUser()" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white py-2 rounded-xl font-semibold">Əlavə et</button>
-        </div>
-      </div>
-    </div>
-  </div>
-
   <script>
-    const SAMPLE_SVG_RECEIPT = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(`
-      <svg xmlns="http://www.w3.org/2000/svg" width="320" height="400" viewBox="0 0 320 400">
-        <rect width="320" height="400" fill="#f8fafc" rx="16"/>
-        <rect x="20" y="20" width="280" height="360" fill="#ffffff" stroke="#cbd5e1" stroke-dasharray="6,4" rx="12"/>
-        <text x="160" y="65" text-anchor="middle" font-family="sans-serif" font-size="18" font-weight="bold" fill="#0f172a">ELEKTRİK ÖDƏNİŞ QƏBZİ</text>
-        <text x="160" y="90" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#64748b">Nümunə Elektron Çek</text>
-        <line x1="40" y1="115" x2="280" y2="115" stroke="#e2e8f0"/>
-        <text x="45" y="150" font-family="sans-serif" font-size="13" fill="#475569">Status:</text>
-        <text x="275" y="150" text-anchor="end" font-family="sans-serif" font-size="13" font-weight="bold" fill="#059669">UĞURLU</text>
-        <text x="45" y="185" font-family="sans-serif" font-size="13" fill="#475569">Xidmət:</text>
-        <text x="275" y="185" text-anchor="end" font-family="sans-serif" font-size="13" fill="#0f172a">Azərişıq ASC</text>
-        <text x="45" y="220" font-family="sans-serif" font-size="13" fill="#475569">Tarix:</text>
-        <text x="275" y="220" text-anchor="end" font-family="sans-serif" font-size="13" fill="#0f172a">2026-12-18</text>
-        <circle cx="160" cy="300" r="36" fill="#ecfdf5" stroke="#10b981" stroke-width="3"/>
-        <text x="160" y="305" text-anchor="middle" font-family="sans-serif" font-size="12" font-weight="bold" fill="#059669">ÖDƏNİLİB</text>
-      </svg>
-    `);
-
-    // ⬇️ BU İKİ SƏTRİ ÖZ MƏLUMATINLA DƏYİŞ
     const SUPABASE_URL = 'https://qxowmtarnafpzywrbegg.supabase.co';
     const SUPABASE_KEY = 'sb_publishable_CdSmcJbV3EN3oOV78tOGPQ_OBYcaF2Q';
     const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-
-    let state = {
-      users: [],
-      buildings: Array.from({ length: 12 }, (_, i) => ({ id: i + 1, label: String(i + 1), name: `Bina ${i + 1}`, meter: `AZ-10${String(i + 1).padStart(2, '0')}` })),
-      debts: [], payments: []
-    };
-    let currentUser = null;
-    let activeFilter = 'all';
-    let combineSelected = [5, 6];
-    let activeBuildingId = null;
-    let tempReceiptData = '';
-    let newUserSelectedBuildings = [];
     const TOKEN_KEY = 'bina12_token';
+    const COMBINE_KEY = 'bina12_combine';
+    const MONTHS = ['Yanvar','Fevral','Mart','Aprel','May','İyun','İyul','Avqust','Sentyabr','Oktyabr','Noyabr','Dekabr'];
+
+    const state = {
+      me: null, users: [], debts: [], payments: [], oldDebt: 0, calc: {},
+      buildings: Array.from({ length: 12 }, (_, i) => ({ id: i + 1, label: String(i + 1) }))
+    };
+    let filter = 'all', together = false, combine = null, tab = 'login', regSelected = [], openBuilding = null;
+
+    // ---------- köməkçilər ----------
+    const $ = id => document.getElementById(id);
+    const esc = v => String(v ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
     const token = () => localStorage.getItem(TOKEN_KEY);
+    const isAdmin = () => ['admin', 'super_admin'].includes(state.me?.role);
+    const isSuper = () => state.me?.role === 'super_admin';
+    const roleName = r => r === 'super_admin' ? 'Super Admin' : r === 'admin' ? 'Admin' : 'Komendant';
+    const cents = n => Math.round(Number(n || 0) * 100);
+    const fmt = c => (c / 100).toFixed(2).replace(/\.00$/, '') + ' ₼';   // qəpiklə
+    const pad = n => String(n).padStart(2, '0');
+    // telefonun yerli tarixi (UTC yox)
+    const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+    const monthName = m => MONTHS[Number(m.slice(5, 7)) - 1] + ' ' + m.slice(0, 4);
+    const label = id => state.buildings.find(b => b.id === id)?.label ?? String(id);
+    const bName = id => 'Bina ' + label(id);
+
+    const inputCls = 'mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 bg-white';
+    const field = (title, html) => `<label class="block"><span class="text-xs text-slate-500">${title}</span>${html}</label>`;
+    const btn = (text, onclick, color = 'bg-indigo-600 text-white', icon = '') =>
+      `<button type="button" onclick="${onclick}" class="px-3.5 py-2 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 disabled:opacity-50 ${color}">${icon ? `<i data-lucide="${icon}" class="w-3.5 h-3.5"></i>` : ''}${text}</button>`;
+    const bigBtn = (text, onclick, color = 'bg-indigo-600') =>
+      `<button type="button" onclick="${onclick}" class="w-full ${color} text-white py-2.5 rounded-xl font-semibold disabled:opacity-50">${text}</button>`;
+    const WHITE = 'bg-white text-slate-700 border border-slate-200';
+    const chips = (selected, fn) => state.buildings.map(b =>
+      `<button type="button" onclick="${fn}(${b.id})" class="px-2.5 py-1 rounded-lg text-xs font-semibold ${selected.includes(b.id) ? 'bg-indigo-600 text-white' : 'bg-white text-slate-600 border border-slate-200'}">${esc(bName(b.id))}</button>`).join('');
+    const flip = (list, id) => list.includes(id) ? list.filter(x => x !== id) : [...list, id];
+    const icons = () => window.lucide && lucide.createIcons();
+
+    // iki dəfə basmanın qarşısını alır
+    let busy = false;
+    async function once(fn) {
+      if (busy) return;
+      busy = true;
+      document.body.style.cursor = 'wait';
+      try { await fn(); } finally { busy = false; document.body.style.cursor = ''; }
+    }
+
     async function call(name, args = {}) {
       const { data, error } = await db.rpc(name, { p_token: token(), ...args });
-      return fail(error) ? { ok: false } : { ok: true, data };
+      if (error) {
+        alert('Xəta: ' + error.message);
+        if (error.message.includes('Yenidən daxil olun')) await refresh();
+        return { ok: false };
+      }
+      return { ok: true, data };
     }
 
-    const esc = v => String(v ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-    const fail = error => { if (error) alert('Xəta: ' + error.message); return !!error; };
-
-    async function loadData() {
-      const [{ ok, data }] = await Promise.all([call('get_data'), loadNames()]);
-      if (!ok) return;
-      if (token() && !data.me) localStorage.removeItem(TOKEN_KEY);
-      state.users = data.users.map(u => ({ ...u, name: esc(u.name) }));
-      currentUser = data.me ? { ...data.me, name: esc(data.me.name) } : null;
-      state.debts = data.debts.map(x => ({ id: String(x.id), buildingId: x.building_id, month: esc(x.month), amount: x.amount, due: x.due }));
-      state.payments = data.payments.map(x => ({ id: String(x.id), buildingId: x.building_id, amount: x.amount, date: x.date, note: esc(x.note), byName: esc(x.by_name), receipt: x.has_receipt && currentUser && (isAdmin() || currentUser.buildings.includes(x.building_id)) }));
-    }
-
-    async function refresh() {
-      await loadData();
-      renderAll();
-      if (activeBuildingId && !document.getElementById('buildingModal').classList.contains('hidden')) openBuildingModal(activeBuildingId);
-    }
-
-    const isAdmin = () => currentUser && (currentUser.role === 'admin' || currentUser.role === 'super_admin');
-    const isSuperAdmin = () => currentUser && currentUser.role === 'super_admin';
-    const fmt = n => Number(n || 0).toFixed(2).replace(/\.00$/, '') + ' ₼';
-
-    const OLD_DEBT = 'Köhnə borc';
-    const byId = id => state.buildings.find(b => b.id === id);
-    const bName = id => byId(id)?.name ?? `Bina ${id}`;
-    const BUILDING_ICON = '<img src="favicon.svg" alt="" class="w-9 h-9 rounded-xl shrink-0" />';
-
+    // ---------- məlumat və hesablama ----------
     async function loadNames() {
-      // setup.sql hələ işə salınmayıbsa, standart adlar qalır
-      const { data, error } = await db.rpc('get_building_names');
-      if (error || !data) return;
-      state.buildings.forEach(b => { b.label = data[b.id] || String(b.id); b.name = esc('Bina ' + b.label); });
+      const { data } = await db.rpc('get_building_names');
+      if (!data) return;
+      state.buildings.forEach(b => b.label = data[b.id] || String(b.id));
       state.buildings.sort((a, b) => a.label.localeCompare(b.label, 'az', { numeric: true }) || a.id - b.id);
     }
 
-    // Ödənişlər əvvəlcə köhnə borcdan, sonra tarix sırası ilə yeni borclardan silinir
-    function allocate(id) {
-      let money = Math.round(getBuildingTotals(id).paid * 100);
-      return state.debts.filter(d => d.buildingId === id)
-        .sort((a, b) => (b.month === OLD_DEBT) - (a.month === OLD_DEBT) || String(a.due || '9999').localeCompare(String(b.due || '9999')) || Number(a.id) - Number(b.id))
-        .map(d => {
-          const total = Math.round(Number(d.amount) * 100);
-          const used = Math.min(money, total);
-          money -= used;
-          return { ...d, covered: used / 100, left: (total - used) / 100 };
-        });
+    // Ödəniş əvvəlcə binanın öz aylıq borclarını (ödəniş ayına qədər) bağlayır,
+    // artığı ümumi köhnə borcdan silinir.
+    function compute() {
+      state.calc = {};
+      for (const b of state.buildings) {
+        const debts = state.debts.filter(d => d.building_id === b.id)
+          .sort((x, y) => x.month.localeCompare(y.month))
+          .map(d => ({ ...d, total: cents(d.amount), left: cents(d.amount) }));
+        const pays = state.payments.filter(p => p.building_id === b.id && !p.archived)
+          .sort((x, y) => x.date.localeCompare(y.date) || x.id - y.id);
+        let paid = 0, surplus = 0;
+        for (const p of pays) {
+          let money = cents(p.amount);
+          paid += money;
+          for (const d of debts) {
+            if (d.month > p.date.slice(0, 7)) break;
+            const used = Math.min(money, d.left);
+            d.left -= used;
+            money -= used;
+          }
+          surplus += money;
+        }
+        state.calc[b.id] = {
+          debts, paid, surplus, count: pays.length,
+          debt: debts.reduce((s, d) => s + d.total, 0),
+          left: debts.reduce((s, d) => s + d.left, 0),
+          overdue: debts.filter(d => d.due && d.due < today()).reduce((s, d) => s + d.left, 0)
+        };
+      }
     }
 
-    function getBuildingTotals(id) {
-      const debt = state.debts.filter(d => d.buildingId === id).reduce((s, d) => s + Number(d.amount), 0);
-      const paid = state.payments.filter(p => p.buildingId === id).reduce((s, p) => s + Number(p.amount), 0);
-      const rem = Math.max(0, debt - paid);
-      const count = state.payments.filter(p => p.buildingId === id).length;
-      return { debt, paid, rem, count };
+    function totals(ids) {
+      const t = { debt: 0, paid: 0, left: 0, surplus: 0, overdue: 0 };
+      ids.forEach(id => Object.keys(t).forEach(k => t[k] += state.calc[id][k]));
+      return t;
     }
 
-    function renderAll() {
-      renderHeader();
-      renderFiltersAndActions();
-      renderBuildings();
-      lucide.createIcons();
+    function general() {
+      const start = cents(state.oldDebt);
+      const paid = totals(state.buildings.map(b => b.id)).surplus;
+      return { start, paid, left: Math.max(0, start - paid), extra: Math.max(0, paid - start) };
     }
 
-    function renderHeader() {
-      const el = document.getElementById('authHeader');
-      if (!currentUser) {
-        el.innerHTML = `
-          <span class="hidden sm:inline text-xs text-slate-500 bg-slate-100 px-2.5 py-1 rounded-full font-medium">İzləyici rejimi</span>
-          <button onclick="openModal('loginModal')" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold flex items-center gap-1.5 transition">
-            <i data-lucide="log-in" class="w-3.5 h-3.5"></i> Giriş
-          </button>`;
+    async function refresh() {
+      let data = null;
+      if (token()) {
+        const r = await db.rpc('get_data', { p_token: token() });
+        if (r.error) { alert('Xəta: ' + r.error.message); return; }
+        data = r.data;
+      }
+      await loadNames();
+      if (!data?.me) {
+        localStorage.removeItem(TOKEN_KEY);
+        state.me = null; state.users = []; state.debts = []; state.payments = [];
+        closeModal(); hide('receiptModal');
+        $('app').classList.add('hidden');
+        $('authScreen').classList.remove('hidden');
+        authTab(tab);
         return;
       }
-      const roleLabel = currentUser.role === 'super_admin' ? 'Super Admin' : currentUser.role === 'admin' ? 'Admin' : 'Komendant';
-      const bBadges = currentUser.buildings.length === 12
-        ? '<span class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[10px] font-semibold">Bütün 12 bina</span>'
-        : currentUser.buildings.map(b => `<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-semibold">${bName(b)}</span>`).join(' ');
-      el.innerHTML = `
-        <div class="text-right">
-          <div class="flex items-center justify-end gap-1.5">
-            <span class="text-xs font-bold text-slate-900">${currentUser.name}</span>
-            <span class="text-[10px] px-1.5 py-0.5 rounded-full font-semibold ${isAdmin() ? 'bg-indigo-100 text-indigo-700' : 'bg-emerald-100 text-emerald-700'}">${roleLabel}</span>
-          </div>
-          <div class="flex flex-wrap justify-end gap-1 mt-0.5">${bBadges}</div>
-        </div>
-        <button onclick="logout()" title="Çıxış" class="p-2 rounded-xl bg-slate-100 hover:bg-rose-50 hover:text-rose-600 text-slate-600 transition">
-          <i data-lucide="log-out" class="w-4 h-4"></i>
-        </button>`;
+      if (data.old_debt === undefined) { alert('Supabase-də yeniləmə SQL-i hələ işə salınmayıb.'); return; }
+      Object.assign(state, { me: data.me, users: data.users, debts: data.debts, payments: data.payments, oldDebt: data.old_debt });
+      compute();
+      $('authScreen').classList.add('hidden');
+      $('app').classList.remove('hidden');
+      render();
+      if (openBuilding) showBuilding(openBuilding);
     }
 
-    function renderFiltersAndActions() {
-      const btnAll = document.getElementById('btnFilterAll');
-      const btnMine = document.getElementById('btnFilterMine');
-      const btnCombine = document.getElementById('btnFilterCombine');
-      const combinePanel = document.getElementById('combinePanel');
-
-      const setBtnStyle = (btn, active) => {
-        btn.className = (btn.id === 'btnFilterMine' && !currentUser ? 'hidden ' : '') +
-          `px-3.5 py-2 rounded-xl text-xs font-semibold transition flex items-center gap-1.5 ` +
-          (active ? 'bg-indigo-600 text-white shadow-sm' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100');
-      };
-
-      setBtnStyle(btnAll, activeFilter === 'all');
-      if (currentUser) setBtnStyle(btnMine, activeFilter === 'mine');
-      setBtnStyle(btnCombine, activeFilter === 'combine');
-
-      combinePanel.classList.toggle('hidden', activeFilter !== 'combine');
-      if (activeFilter === 'combine') {
-        document.getElementById('combineChips').innerHTML = state.buildings.map(b => {
-          const sel = combineSelected.includes(b.id);
-          return `<button onclick="toggleCombine(${b.id})" class="px-2.5 py-1 rounded-lg text-xs font-semibold transition ${sel ? 'bg-indigo-600 text-white' : 'bg-white text-slate-600 border border-indigo-200'}">${b.name}</button>`;
-        }).join('');
-      }
-
-      const qa = document.getElementById('adminQuickActions');
-      let html = '';
-      if (currentUser) {
-        html += `<button onclick="openPaymentModal(null)" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm transition"><i data-lucide="plus-circle" class="w-3.5 h-3.5"></i> Ödəniş yaz</button>`;
-      }
-      if (isAdmin()) {
-        html += `<button onclick="openDebtModal(null)" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm transition"><i data-lucide="file-plus" class="w-3.5 h-3.5"></i> Borc yaz</button>`;
-        html += `<button onclick="openNamesModal()" class="px-3.5 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-semibold flex items-center gap-1.5 transition"><i data-lucide="pencil" class="w-3.5 h-3.5"></i> Bina adları</button>`;
-        html += `<button onclick="openUsersModal()" class="px-3.5 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-semibold flex items-center gap-1.5 transition"><i data-lucide="users" class="w-3.5 h-3.5"></i> İstifadəçilər</button>`;
-      }
-      qa.innerHTML = html;
+    // ---------- giriş ----------
+    function authTab(t) {
+      tab = t;
+      const reg = t === 'reg';
+      $('regFields').classList.toggle('hidden', !reg);
+      $('authError').classList.add('hidden');
+      $('authSubmit').textContent = reg ? 'Qeydiyyatdan keç' : 'Daxil ol';
+      $('tabLogin').className = 'py-2 rounded-lg ' + (reg ? 'text-slate-500' : 'bg-white shadow-sm');
+      $('tabReg').className = 'py-2 rounded-lg ' + (reg ? 'bg-white shadow-sm' : 'text-slate-500');
+      $('regBuildings').innerHTML = chips(regSelected, 'toggleReg');
     }
+    function toggleReg(id) { regSelected = flip(regSelected, id); $('regBuildings').innerHTML = chips(regSelected, 'toggleReg'); }
 
-    function getVisibleBuildings() {
-      if (activeFilter === 'mine' && currentUser) {
-        return state.buildings.filter(b => currentUser.buildings.includes(b.id));
-      }
-      if (activeFilter === 'combine') {
-        return state.buildings.filter(b => combineSelected.includes(b.id));
-      }
-      return state.buildings;
-    }
-
-    function renderBuildings() {
-      const list = getVisibleBuildings();
-      let totalDebt = 0, totalPaid = 0, totalRem = 0, totalCovered = 0;
-
-      const grid = document.getElementById('buildingsGrid');
-      if (list.length === 0) {
-        grid.innerHTML = `<div class="col-span-full bg-white rounded-2xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">Göstərmək üçün bina seçilməyib.</div>`;
-      } else {
-        grid.innerHTML = list.map(b => {
-          const t = getBuildingTotals(b.id);
-          totalDebt += t.debt;
-          totalPaid += t.paid;
-          totalRem += t.rem;
-          totalCovered += Math.min(t.paid, t.debt);
-          const oldLeft = allocate(b.id).filter(d => d.month === OLD_DEBT).reduce((s, d) => s + d.left, 0);
-          const pct = t.debt > 0 ? Math.min(100, Math.round((t.paid / t.debt) * 100)) : (t.paid > 0 ? 100 : 0);
-
-          let badge = `<span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600">Borc yoxdur</span>`;
-          let borderCls = 'border-slate-200/80';
-          if (t.debt > 0 && t.rem === 0) {
-            badge = `<span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-700 flex items-center gap-1"><i data-lucide="check" class="w-3 h-3"></i> Ödənilib</span>`;
-            borderCls = 'border-emerald-200';
-          } else if (t.paid > 0 && t.rem > 0) {
-            badge = `<span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-100 text-amber-700">Qismən</span>`;
-            borderCls = 'border-amber-200';
-          } else if (t.debt > 0 && t.paid === 0) {
-            badge = `<span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-100 text-rose-700">Ödənilməyib</span>`;
-            borderCls = 'border-rose-200';
-          }
-
-          return `
-            <div onclick="openBuildingModal(${b.id})" class="cursor-pointer bg-white rounded-2xl p-4 border ${borderCls} shadow-sm hover:shadow-md transition flex flex-col gap-3">
-              <div class="flex items-start justify-between">
-                <div class="flex items-center gap-2.5">
-                  ${BUILDING_ICON}
-                  <div>
-                    <h3 class="text-base font-bold text-slate-900">${b.name}</h3>
-                    <p class="text-[11px] text-slate-400">Kod: ${b.meter} • ${t.count} ödəniş</p>
-                  </div>
-                </div>
-                ${badge}
-              </div>
-              <div class="grid grid-cols-3 gap-2 text-center bg-slate-50 rounded-xl p-2.5">
-                <div><div class="text-[10px] text-slate-400">Borc</div><div class="text-xs font-bold text-slate-800">${fmt(t.debt)}</div></div>
-                <div><div class="text-[10px] text-slate-400">Ödənilən</div><div class="text-xs font-bold text-emerald-600">${fmt(t.paid)}</div></div>
-                <div><div class="text-[10px] text-slate-400">Qalıq</div><div class="text-xs font-bold ${t.rem > 0 ? 'text-rose-600' : 'text-slate-500'}">${fmt(t.rem)}</div></div>
-              </div>
-              ${oldLeft > 0 ? `<div class="text-[11px] font-semibold text-amber-800 bg-amber-50 rounded-lg px-2.5 py-1.5">Köhnə borcdan qalıq: ${fmt(oldLeft)}</div>` : ''}
-              <div>
-                <div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
-                  <div class="h-full ${t.rem === 0 && t.debt > 0 ? 'bg-emerald-500' : 'bg-indigo-500'} rounded-full" style="width:${pct}%"></div>
-                </div>
-              </div>
-            </div>`;
-        }).join('');
-      }
-
-      const rem = totalRem;
-      const pct = totalDebt > 0 ? Math.round((totalCovered / totalDebt) * 100) : 0;
-      document.getElementById('statTotalDebt').textContent = fmt(totalDebt);
-      document.getElementById('statTotalPaid').textContent = fmt(totalPaid);
-      document.getElementById('statTotalRemaining').textContent = fmt(rem);
-      document.getElementById('progressPercent').textContent = pct + '%';
-      document.getElementById('progressBar').style.width = pct + '%';
-      document.getElementById('progressLabel').textContent =
-        activeFilter === 'mine' ? 'Mənim binalarım üzrə ödəniş faizi' :
-        activeFilter === 'combine' ? `Seçilmiş ${list.length} bina üzrə ödəniş faizi` :
-        'Bütün 12 bina üzrə ödəniş faizi';
-    }
-
-    function setFilter(f) { activeFilter = f; renderAll(); }
-    function toggleCombine(id) {
-      combineSelected = combineSelected.includes(id) ? combineSelected.filter(x => x !== id) : [...combineSelected, id];
-      renderAll();
-    }
-    function clearCombine() { combineSelected = []; renderAll(); }
-
-    function openModal(id) { document.getElementById(id).classList.remove('hidden'); lucide.createIcons(); }
-    function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
-
-    async function handleLogin() {
-      const err = document.getElementById('loginError');
-      const { data, error } = await db.rpc('login', {
-        p_name: document.getElementById('loginName').value.trim(),
-        p_pin: document.getElementById('loginPin').value.trim()
+    function submitAuth() {
+      once(async () => {
+        const err = m => { $('authError').textContent = m; $('authError').classList.remove('hidden'); };
+        const p_name = $('authName').value.trim(), p_pin = $('authPin').value.trim();
+        if (!p_name || !/^\d{4}$/.test(p_pin)) return err('Ad və 4 rəqəmli kod yazın');
+        const reg = tab === 'reg';
+        if (reg && p_pin !== $('authPin2').value.trim()) return err('Kodlar eyni deyil');
+        if (reg && !regSelected.length) return err('Binanızı seçin');
+        $('authSubmit').disabled = true;
+        const { data, error } = await db.rpc(reg ? 'register' : 'login', reg ? { p_name, p_pin, p_buildings: regSelected } : { p_name, p_pin });
+        $('authSubmit').disabled = false;
+        if (error || data.error) return err(error ? error.message : data.error);
+        localStorage.setItem(TOKEN_KEY, data.token);
+        $('authPin').value = $('authPin2').value = '';
+        await refresh();
       });
-      if (error || data.error) { err.textContent = error ? error.message : data.error; err.classList.remove('hidden'); return; }
-      err.classList.add('hidden');
-      localStorage.setItem(TOKEN_KEY, data.token);
-      document.getElementById('loginPin').value = '';
-      closeModal('loginModal');
-      await refresh();
     }
 
-    async function logout() {
-      await call('logout');
-      localStorage.removeItem(TOKEN_KEY);
-      if (activeFilter === 'mine') activeFilter = 'all';
-      await refresh();
+    function logout() {
+      once(async () => {
+        await db.rpc('logout', { p_token: token() });
+        localStorage.removeItem(TOKEN_KEY);
+        filter = 'all'; combine = null; openBuilding = null; tab = 'login';
+        await refresh();
+      });
     }
 
-    function openBuildingModal(id) {
-      activeBuildingId = id;
-      const b = state.buildings.find(x => x.id === id);
-      const t = getBuildingTotals(id);
-      document.getElementById('bmTitle').textContent = 'Bina ' + b.label;
-      document.getElementById('bmSub').textContent = `Abonent / Sayğac: ${b.meter}`;
+    // ---------- əsas ekran ----------
+    function visibleIds() {
+      const all = state.buildings.map(b => b.id);
+      if (filter === 'mine') return all.filter(id => state.me.buildings.includes(id));
+      if (filter === 'combine') return all.filter(id => combine.includes(id));
+      return all;
+    }
 
-      document.getElementById('bmSummary').innerHTML = `
-        <div class="bg-slate-50 rounded-xl p-3 text-center"><div class="text-[11px] text-slate-500">Ümumi Borc</div><div class="text-sm font-bold text-slate-900">${fmt(t.debt)}</div></div>
-        <div class="bg-emerald-50 rounded-xl p-3 text-center"><div class="text-[11px] text-emerald-700">Ödənilən</div><div class="text-sm font-bold text-emerald-700">${fmt(t.paid)}</div></div>
-        <div class="bg-rose-50 rounded-xl p-3 text-center"><div class="text-[11px] text-rose-700">Qalıq</div><div class="text-sm font-bold text-rose-700">${fmt(t.rem)}</div></div>`;
+    function render() {
+      if (!combine) {
+        let saved = null;
+        try { saved = JSON.parse(localStorage.getItem(COMBINE_KEY + state.me.id)); } catch {}
+        combine = saved || [...state.me.buildings];
+      }
+      const me = state.me, ids = visibleIds(), t = totals(ids), g = general(), all = filter === 'all';
 
-      let actions = '';
-      if (currentUser && (isAdmin() || currentUser.buildings.includes(id))) actions += `<button onclick="openPaymentModal(${id})" class="px-3.5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold flex items-center gap-1.5"><i data-lucide="plus" class="w-3.5 h-3.5"></i> Ödəniş və Qəbz</button>`;
-      if (isAdmin()) actions += `<button onclick="openDebtModal(${id})" class="px-3.5 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold flex items-center gap-1.5"><i data-lucide="file-plus" class="w-3.5 h-3.5"></i> Borc Bildirişi</button>`;
-      if (isAdmin()) actions += `<button onclick="openOldDebt(${id})" class="px-3.5 py-2 rounded-xl bg-amber-500 text-white text-xs font-semibold flex items-center gap-1.5"><i data-lucide="history" class="w-3.5 h-3.5"></i> Köhnə borc</button>`;
-      document.getElementById('bmActions').innerHTML = actions;
+      $('authHeader').innerHTML = `
+        <button onclick="openProfile()" class="text-right">
+          <div class="text-xs font-bold text-slate-900">${esc(me.name)}</div>
+          <div class="text-[10px] text-indigo-600 font-semibold">${roleName(me.role)} • Profil</div>
+        </button>
+        <button onclick="logout()" title="Çıxış" class="p-2 rounded-xl bg-slate-100 text-slate-600"><i data-lucide="log-out" class="w-4 h-4"></i></button>`;
 
-      const debts = allocate(id);
-      document.getElementById('bmDebtsList').innerHTML = debts.length ? debts.map(d => `
-        <div class="flex items-center justify-between border rounded-xl px-3.5 py-2.5 text-xs gap-2 ${d.month === OLD_DEBT ? 'bg-amber-50 border-amber-200' : 'bg-slate-50 border-slate-200'}">
+      const stat = (title, value, color) => `<div class="bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-sm">
+        <div class="text-xs text-slate-500 font-medium mb-1">${title}</div><div class="text-base sm:text-2xl font-bold ${color}">${fmt(value)}</div></div>`;
+      $('stats').innerHTML =
+        stat('Ümumi Borc', all ? g.start + t.debt : t.debt, 'text-slate-900') +
+        stat('Ödənilən', t.paid, 'text-emerald-600') +
+        stat('Qalıq Borc', all ? g.left + t.left : t.left, 'text-rose-600') +
+        (t.overdue ? `<div class="col-span-3 text-xs font-semibold text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2">Vaxtı keçmiş borc: ${fmt(t.overdue)}</div>` : '') +
+        (!all && t.surplus ? `<div class="col-span-3 text-xs text-slate-600">Ödənişdən ${fmt(t.surplus)} ümumi köhnə borca gedib.</div>` : '');
+
+      $('generalCard').innerHTML = `
+        <div class="bg-amber-50 border border-amber-200 rounded-2xl p-4 flex items-center justify-between gap-2">
           <div>
-            <div class="font-bold text-slate-800">${d.month} — ${fmt(d.amount)}</div>
-            ${d.month === OLD_DEBT ? '' : `<div class="text-slate-500">Son tarix: ${d.due || '-'}</div>`}
-            <div class="font-semibold ${d.left > 0 ? 'text-rose-600' : 'text-emerald-600'}">${d.left > 0 ? `Ödənilib: ${fmt(d.covered)} • Qalıq: ${fmt(d.left)}` : 'Tam ödənilib'}</div>
+            <div class="text-xs font-semibold text-amber-800">Ümumi köhnə borc: ${fmt(g.start)}</div>
+            <div class="text-lg font-bold text-amber-900">Qalıq: ${fmt(g.left)}</div>
+            <div class="text-[11px] text-amber-800">Silinib: ${fmt(g.start - g.left)}${g.extra ? ` • Artıq ödəniş: ${fmt(g.extra)}` : ''}</div>
           </div>
-          ${isAdmin() ? `<div class="flex gap-1.5">
-            <button onclick="editDebt('${d.id}')" class="p-1.5 rounded-lg bg-white border border-slate-200 text-indigo-600"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
-            <button onclick="deleteDebt('${d.id}')" class="p-1.5 rounded-lg bg-white border border-slate-200 text-rose-600"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
-          </div>` : ''}
-        </div>`).join('') : '<p class="text-xs text-slate-400">Hələ borc bildirişi yoxdur.</p>';
+          ${isAdmin() ? btn('Dəyiş', 'openOldDebt()', 'bg-amber-500 text-white', 'pencil') : ''}
+        </div>`;
 
-      const payments = state.payments.filter(p => p.buildingId === id);
-      document.getElementById('bmPaymentsList').innerHTML = payments.length ? payments.map(p => `
-        <div class="flex items-center justify-between bg-emerald-50/50 border border-emerald-200/80 rounded-xl px-3.5 py-2.5 text-xs gap-2">
+      $('actions').innerHTML =
+        btn('Ödəniş yaz', 'openPayment(null)', 'bg-emerald-600 text-white', 'plus-circle') +
+        (isSuper() ? btn('Aylıq borc yaz', 'openMonth()', 'bg-indigo-600 text-white', 'file-plus') : '') +
+        btn('Hesabat', 'openReport()', WHITE, 'file-spreadsheet') +
+        (isAdmin() ? btn('İstifadəçilər', 'openUsers()', WHITE, 'users') + btn('Bina adları', 'openNames()', WHITE, 'pencil') + btn('Tarixçə', 'openHistory()', WHITE, 'history') : '');
+
+      const on = f => filter === f ? 'bg-indigo-600 text-white' : WHITE;
+      $('filters').innerHTML =
+        btn('Bütün Binalar', "setFilter('all')", on('all'), 'layout-grid') +
+        btn('Mənim Binalarım', "setFilter('mine')", on('mine'), 'building-2') +
+        btn('Binaları Seç', "setFilter('combine')", on('combine'), 'layers') +
+        (all ? '' : btn(together ? 'Ayrıca göstər' : 'Birləşdir', 'toggleTogether()', 'bg-slate-900 text-white', together ? 'layout-grid' : 'merge'));
+
+      $('combinePanel').classList.toggle('hidden', filter !== 'combine');
+      $('combineChips').innerHTML = chips(combine, 'toggleCombine');
+
+      let grid;
+      if (!ids.length) grid = '<div class="col-span-full bg-white rounded-2xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">Bina seçilməyib.</div>';
+      else if (!all && together) grid = combinedCard(ids);
+      else grid = ids.map(buildingCard).join('');
+      $('buildingsGrid').innerHTML = grid;
+      icons();
+    }
+
+    const numbers = t => `<div class="grid grid-cols-3 gap-2 text-center bg-slate-50 rounded-xl p-2.5">
+      <div><div class="text-[10px] text-slate-400">Borc</div><div class="text-xs font-bold">${fmt(t.debt)}</div></div>
+      <div><div class="text-[10px] text-slate-400">Ödənilən</div><div class="text-xs font-bold text-emerald-600">${fmt(t.paid)}</div></div>
+      <div><div class="text-[10px] text-slate-400">Qalıq</div><div class="text-xs font-bold ${t.left ? 'text-rose-600' : 'text-slate-500'}">${fmt(t.left)}</div></div>
+    </div>`;
+
+    function buildingCard(id) {
+      const c = state.calc[id];
+      const [text, color, border] = c.overdue ? ['Vaxtı keçib', 'bg-rose-600 text-white', 'border-rose-400 bg-rose-50']
+        : c.left && c.left < c.debt ? ['Qismən', 'bg-amber-100 text-amber-700', 'border-amber-200 bg-white']
+        : c.left ? ['Ödənilməyib', 'bg-rose-100 text-rose-700', 'border-rose-200 bg-white']
+        : c.debt ? ['Ödənilib', 'bg-emerald-100 text-emerald-700', 'border-emerald-200 bg-white']
+        : ['Borc yoxdur', 'bg-slate-100 text-slate-600', 'border-slate-200 bg-white'];
+      return `<div onclick="showBuilding(${id})" class="cursor-pointer rounded-2xl p-4 border ${border} shadow-sm space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5">
+            <img src="favicon.svg" alt="" class="w-9 h-9 rounded-xl" />
+            <div><h3 class="font-bold text-slate-900">${esc(bName(id))}</h3><p class="text-[11px] text-slate-400">${c.count} ödəniş</p></div>
+          </div>
+          <span class="px-2.5 py-1 rounded-full text-[11px] font-bold ${color}">${text}</span>
+        </div>
+        ${numbers(c)}
+        ${c.surplus ? `<div class="text-[11px] font-semibold text-amber-800">Ümumi köhnə borca gedib: ${fmt(c.surplus)}</div>` : ''}
+      </div>`;
+    }
+
+    function combinedCard(ids) {
+      const months = {};
+      ids.forEach(id => state.calc[id].debts.forEach(d => {
+        const m = months[d.month] ??= { total: 0, left: 0, late: false };
+        m.total += d.total; m.left += d.left;
+        if (d.left && d.due && d.due < today()) m.late = true;
+      }));
+      return `<div class="col-span-full bg-white rounded-2xl p-4 border border-indigo-200 shadow-sm space-y-3">
+        <h3 class="font-bold text-slate-900">${ids.map(id => esc(bName(id))).join(' + ')}</h3>
+        ${numbers(totals(ids))}
+        ${Object.keys(months).sort().map(m => `<div class="flex justify-between text-xs border-t border-slate-100 pt-2 ${months[m].late ? 'text-rose-600 font-semibold' : ''}">
+          <span>${monthName(m)}: ${fmt(months[m].total)}</span><span>Qalıq: ${fmt(months[m].left)}</span></div>`).join('')}
+      </div>`;
+    }
+
+    function setFilter(f) { filter = f; render(); }
+    function toggleTogether() { together = !together; render(); }
+    function toggleCombine(id) {
+      combine = flip(combine, id);
+      localStorage.setItem(COMBINE_KEY + state.me.id, JSON.stringify(combine));
+      render();
+    }
+
+    // ---------- pəncərə ----------
+    function show(title, html) {
+      $('modalTitle').textContent = title;
+      $('modalBody').innerHTML = html;
+      $('modal').classList.remove('hidden');
+      icons();
+    }
+    function hide(id) { $(id).classList.add('hidden'); }
+    function closeModal() { hide('modal'); openBuilding = null; }
+    // yadda saxlayandan sonra: açıq bina varsa ona qayıt
+    async function done() { hide('modal'); await refresh(); }
+
+    // ---------- bina səhifəsi ----------
+    function showBuilding(id) {
+      openBuilding = id;
+      const c = state.calc[id];
+      const debts = [...c.debts].reverse().map(d => {
+        const late = d.left && d.due && d.due < today();
+        return `<div class="border rounded-xl px-3.5 py-2.5 text-xs ${late ? 'bg-rose-50 border-rose-300' : 'bg-slate-50 border-slate-200'}">
+          <div class="font-bold">${monthName(d.month)} — ${fmt(d.total)}</div>
+          <div class="${late ? 'text-rose-700 font-semibold' : 'text-slate-500'}">Son tarix: ${d.due || '-'}${late ? ' (vaxtı keçib)' : ''}</div>
+          <div class="font-semibold ${d.left ? 'text-rose-600' : 'text-emerald-600'}">${d.left ? `Qalıq: ${fmt(d.left)}` : 'Tam ödənilib'}</div>
+        </div>`;
+      }).join('') || '<p class="text-xs text-slate-400">Hələ borc yazılmayıb.</p>';
+
+      const pays = state.payments.filter(p => p.building_id === id).reverse().map(p => `
+        <div class="flex items-center justify-between border rounded-xl px-3.5 py-2.5 text-xs gap-2 ${p.archived ? 'bg-slate-50 border-slate-200 opacity-70' : 'bg-emerald-50/50 border-emerald-200'}">
           <div>
-            <div class="font-bold text-emerald-800">${fmt(p.amount)} • ${p.date}</div>
-            <div class="text-slate-600">${p.note || 'Ödəniş'} • <span class="font-semibold">Əlavə etdi: ${p.byName || 'Admin'}</span></div>
+            <div class="font-bold text-emerald-800">${fmt(cents(p.amount))} • ${p.date}</div>
+            <div class="text-slate-600">${esc(p.note) || 'Ödəniş'} • ${esc(p.by_name)}</div>
+            ${p.archived ? '<div class="text-slate-500">Arxiv: hesaba daxil deyil</div>' : ''}
           </div>
           <div class="flex items-center gap-1.5">
-            ${p.receipt ? `<button onclick="viewReceipt('${p.id}')" class="px-2.5 py-1.5 rounded-lg bg-white border border-emerald-300 text-emerald-700 font-semibold">Qəbzə bax</button>` : ''}
-            ${isAdmin() ? `<button onclick="deletePayment('${p.id}')" class="p-1.5 rounded-lg bg-white border border-slate-200 text-rose-600"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>` : ''}
+            ${p.has_receipt ? btn('Qəbz', `viewReceipt(${p.id})`, 'bg-white text-emerald-700 border border-emerald-300') : ''}
+            ${isAdmin() || p.created_by === state.me.id ? btn('', `openPayment(${id}, ${p.id})`, WHITE, 'pencil') : ''}
+            ${isAdmin() ? btn('', `deletePayment(${p.id})`, 'bg-white text-rose-600 border border-slate-200', 'trash-2') : ''}
           </div>
-        </div>`).join('') : '<p class="text-xs text-slate-400">Hələ ödəniş qeyd edilməyib.</p>';
+        </div>`).join('') || '<p class="text-xs text-slate-400">Hələ ödəniş yoxdur.</p>';
 
-      openModal('buildingModal');
+      const canPay = isAdmin() || state.me.buildings.includes(id);
+      show(bName(id), `${numbers(c)}
+        ${c.surplus ? `<p class="text-xs font-semibold text-amber-800 bg-amber-50 rounded-lg px-3 py-2">Ödənişdən ${fmt(c.surplus)} ümumi köhnə borca gedib.</p>` : ''}
+        ${canPay ? bigBtn('Ödəniş və qəbz əlavə et', `openPayment(${id})`, 'bg-emerald-600') : ''}
+        <h3 class="font-bold pt-2">Aylıq borclar</h3>${debts}
+        <h3 class="font-bold pt-2">Ödənişlər</h3>${pays}`);
     }
 
-    function populateBuildingSelect(elId, selectedId) {
-      const sel = document.getElementById(elId);
-      sel.innerHTML = state.buildings.filter(b => elId !== 'payBuilding' || isAdmin() || currentUser?.buildings.includes(b.id)).map(b => `<option value="${b.id}" ${b.id == selectedId ? 'selected' : ''}>${b.name}</option>`).join('');
+    // ---------- ödəniş ----------
+    let receiptData = '';
+    function openPayment(buildingId, paymentId) {
+      const p = paymentId ? state.payments.find(x => x.id === paymentId) : null;
+      const allowed = state.buildings.filter(b => isAdmin() || state.me.buildings.includes(b.id) || b.id === p?.building_id);
+      const selected = p?.building_id ?? (allowed.some(b => b.id === buildingId) ? buildingId : allowed[0]?.id);
+      receiptData = '';
+      show(p ? 'Ödənişi redaktə et' : 'Ödəniş və qəbz', `
+        ${field('Bina', `<select id="payBuilding" class="${inputCls}">${allowed.map(b => `<option value="${b.id}" ${b.id === selected ? 'selected' : ''}>${esc(bName(b.id))}</option>`).join('')}</select>`)}
+        ${field('Ödənilən məbləğ (AZN)', `<input id="payAmount" type="number" inputmode="decimal" step="0.01" min="0" value="${p ? p.amount : ''}" class="${inputCls}" />`)}
+        ${field('Ödəniş tarixi', `<input id="payDate" type="date" value="${p ? p.date : today()}" class="${inputCls}" />`)}
+        ${field('Qeyd (istəyə bağlı)', `<input id="payNote" type="text" value="${esc(p?.note)}" class="${inputCls}" />`)}
+        ${field(p?.has_receipt ? 'Yeni qəbz (boş qalsa, köhnəsi qalır)' : 'Qəbz: şəkil və ya PDF (PDF ən çox 3 MB)', '<input type="file" accept="image/*,application/pdf" onchange="pickReceipt(this)" class="mt-1 w-full text-xs" />')}
+        <p id="payFileInfo" class="text-xs font-semibold text-emerald-700"></p>
+        ${bigBtn('Yadda saxla', `savePayment(${p ? p.id : 'null'})`, 'bg-emerald-600')}`);
     }
 
-    function openDebtModal(bId) {
-      document.getElementById('debtEditId').value = '';
-      document.getElementById('debtModalTitle').textContent = 'Borc Bildirişi Əlavə Et';
-      populateBuildingSelect('debtBuilding', bId || state.buildings[0].id);
-      document.getElementById('debtMonth').value = '';
-      document.getElementById('debtAmount').value = '';
-      document.getElementById('debtDue').value = new Date().toISOString().slice(0, 10);
-      document.getElementById('debtIsOld').checked = false;
-      toggleOldDebt();
-      openModal('debtModal');
-    }
-
-    function toggleOldDebt() {
-      const old = document.getElementById('debtIsOld').checked;
-      document.getElementById('debtMonthWrap').classList.toggle('hidden', old);
-      document.getElementById('debtDueWrap').classList.toggle('hidden', old);
-    }
-
-    // Hər binada bir köhnə borc: varsa redaktə açılır, yoxdursa yenisi
-    function openOldDebt(bId) {
-      const d = state.debts.find(x => x.buildingId === bId && x.month === OLD_DEBT);
-      if (d) return editDebt(d.id);
-      openDebtModal(bId);
-      document.getElementById('debtIsOld').checked = true;
-      toggleOldDebt();
-    }
-
-    function editDebt(id) {
-      const d = state.debts.find(x => x.id === id);
-      if (!d) return;
-      document.getElementById('debtEditId').value = d.id;
-      document.getElementById('debtModalTitle').textContent = 'Borcu Redaktə Et';
-      populateBuildingSelect('debtBuilding', d.buildingId);
-      document.getElementById('debtMonth').value = d.month.replace(/&#(\d+);/g, (_, n) => String.fromCharCode(n));
-      document.getElementById('debtAmount').value = d.amount;
-      document.getElementById('debtDue').value = d.due;
-      document.getElementById('debtIsOld').checked = d.month === OLD_DEBT;
-      toggleOldDebt();
-      openModal('debtModal');
-    }
-
-    async function saveDebt() {
-      const editId = document.getElementById('debtEditId').value;
-      const row = {
-        building_id: Number(document.getElementById('debtBuilding').value),
-        month: document.getElementById('debtMonth').value.trim() || 'Cari ay',
-        amount: Number(document.getElementById('debtAmount').value),
-        due: document.getElementById('debtDue').value || null
-      };
-      if (!row.amount || row.amount <= 0) return;
-      if (document.getElementById('debtIsOld').checked) {
-        row.month = OLD_DEBT;
-        row.due = null;
-        if (state.debts.some(d => d.buildingId === row.building_id && d.month === OLD_DEBT && d.id !== editId)) {
-          alert('Bu binada köhnə borc artıq var. Onu redaktə edin və ya silin.');
-          return;
-        }
-      }
-      const { ok } = await call('save_debt', { p_id: editId ? Number(editId) : null, p_building: row.building_id, p_month: row.month, p_amount: row.amount, p_due: row.due });
-      if (!ok) return;
-      closeModal('debtModal');
-      await refresh();
-    }
-
-    async function deleteDebt(id) {
-      if (!confirm('Borc silinsin?')) return;
-      if ((await call('delete_debt', { p_id: Number(id) })).ok) await refresh();
-    }
-
-    document.getElementById('payReceiptFile').addEventListener('change', function (e) {
-      const input = e.target;
+    let reading = false;
+    function pickReceipt(input) {
       const file = input.files[0];
-      const img = document.getElementById('payPreviewImg');
-      const pdf = document.getElementById('payPreviewPdf');
-      const wrap = document.getElementById('payPreviewWrap');
-      tempReceiptData = '';
-      wrap.classList.add('hidden');
+      const info = $('payFileInfo');
+      receiptData = ''; info.textContent = ''; reading = false;
       if (!file) return;
       const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
-      if (isPdf && file.size > 3 * 1024 * 1024) {
-        alert('PDF 3 MB-dan böyükdür');
-        input.value = '';
-        return;
-      }
-      const show = () => {
-        img.classList.toggle('hidden', isPdf);
-        pdf.classList.toggle('hidden', !isPdf);
-        wrap.classList.remove('hidden');
-      };
+      if (isPdf && file.size > 3 * 1024 * 1024) { alert('PDF 3 MB-dan böyükdür'); input.value = ''; return; }
+      const fail = () => { reading = false; info.textContent = ''; alert('Bu fayl açılmadı. JPG, PNG və ya PDF seçin.'); input.value = ''; };
+      const ready = data => { receiptData = data; reading = false; info.textContent = 'Qəbz hazırdır: ' + file.name; };
+      reading = true; info.textContent = 'Fayl oxunur...';
       const reader = new FileReader();
-      reader.onload = function (ev) {
-        if (isPdf) {
-          tempReceiptData = 'data:application/pdf;base64,' + ev.target.result.split(',')[1];
-          pdf.textContent = 'PDF seçildi: ' + file.name;
-          return show();
-        }
-        const source = new Image();
-        source.onload = function () {
+      reader.onerror = fail;
+      reader.onload = () => {
+        if (isPdf) return ready('data:application/pdf;base64,' + reader.result.split(',')[1]);
+        const img = new Image();
+        img.onerror = fail;
+        img.onload = () => {
           const canvas = document.createElement('canvas');
-          const scale = Math.min(1, 800 / source.width);
-          canvas.width = source.width * scale;
-          canvas.height = source.height * scale;
+          const scale = Math.min(1, 1200 / img.width);
+          canvas.width = img.width * scale;
+          canvas.height = img.height * scale;
           const ctx = canvas.getContext('2d');
-          ctx.fillStyle = '#fff'; // şəffaf PNG qara görünməsin
+          ctx.fillStyle = '#fff';
           ctx.fillRect(0, 0, canvas.width, canvas.height);
-          ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
-          tempReceiptData = canvas.toDataURL('image/jpeg', 0.65);
-          img.src = tempReceiptData;
-          show();
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          ready(canvas.toDataURL('image/jpeg', 0.7));
         };
-        source.onerror = () => { alert('Bu şəkil açılmadı. JPG, PNG və ya PDF seçin.'); input.value = ''; };
-        source.src = ev.target.result;
+        img.src = reader.result;
       };
       reader.readAsDataURL(file);
-    });
-
-    function openPaymentModal(bId) {
-      tempReceiptData = '';
-      document.getElementById('payEditId').value = '';
-      document.getElementById('payPreviewWrap').classList.add('hidden');
-      document.getElementById('payReceiptFile').value = '';
-      populateBuildingSelect('payBuilding', bId || (currentUser?.buildings[0] || 1));
-      document.getElementById('payAmount').value = '';
-      document.getElementById('payDate').value = new Date().toISOString().slice(0, 10);
-      document.getElementById('payNote').value = '';
-      openModal('paymentModal');
     }
 
-    async function savePayment() {
-      const amount = Number(document.getElementById('payAmount').value);
-      if (!amount || amount <= 0) return;
-      const { ok } = await call('add_payment', {
-        p_building: Number(document.getElementById('payBuilding').value),
-        p_amount: amount,
-        p_date: document.getElementById('payDate').value,
-        p_note: document.getElementById('payNote').value.trim(),
-        p_image: tempReceiptData || null
+    function savePayment(id) {
+      if (reading) return alert('Fayl hələ oxunur, bir az gözləyin.');
+      const amount = Number($('payAmount').value), date = $('payDate').value;
+      if (!(amount > 0) || !date) return alert('Məbləğ və tarixi yazın');
+      once(async () => {
+        const args = { p_building: Number($('payBuilding').value), p_amount: amount, p_date: date, p_note: $('payNote').value.trim(), p_image: receiptData || null };
+        const { ok } = await call(id ? 'update_payment' : 'add_payment', id ? { p_id: id, ...args } : args);
+        if (ok) await done();
       });
-      if (!ok) return;
-      closeModal('paymentModal');
-      await refresh();
     }
 
-    async function deletePayment(id) {
+    function deletePayment(id) {
       if (!confirm('Ödəniş silinsin?')) return;
-      if ((await call('delete_payment', { p_id: Number(id) })).ok) await refresh();
+      once(async () => { if ((await call('delete_payment', { p_id: id })).ok) await refresh(); });
     }
 
     let receiptUrl = '';
-    async function viewReceipt(id) {
-      const { ok, data } = await call('get_receipt', { p_id: Number(id) });
-      if (!ok || !data) return;
-      const isPdf = data.startsWith('data:application/pdf');
-      const img = document.getElementById('receiptFullImg');
-      const pages = document.getElementById('receiptPdfPages');
-      const link = document.getElementById('receiptDownload');
-      img.classList.toggle('hidden', isPdf);
-      pages.classList.toggle('hidden', !isPdf);
-      pages.innerHTML = '';
-
-      const blob = await (await fetch(data)).blob();
-      if (receiptUrl) URL.revokeObjectURL(receiptUrl);
-      receiptUrl = URL.createObjectURL(blob);
-      link.href = receiptUrl;
-      link.download = `qebz-${id}.${isPdf ? 'pdf' : 'jpg'}`;
-
-      if (!isPdf) img.src = data;
-      openModal('receiptModal');
-      if (isPdf) await renderPdf(blob, pages);
+    function viewReceipt(id) {
+      once(async () => {
+        const { ok, data } = await call('get_receipt', { p_id: id });
+        if (!ok || !data) return;
+        const isPdf = data.startsWith('data:application/pdf');
+        const blob = await (await fetch(data)).blob();
+        if (receiptUrl) URL.revokeObjectURL(receiptUrl);
+        receiptUrl = URL.createObjectURL(blob);
+        $('receiptDownload').href = receiptUrl;
+        $('receiptDownload').download = `qebz-${id}.${isPdf ? 'pdf' : 'jpg'}`;
+        $('receiptImgBox').classList.toggle('hidden', isPdf);
+        $('receiptPdf').classList.toggle('hidden', !isPdf);
+        $('receiptPdf').innerHTML = '';
+        $('receiptImg').className = 'w-full cursor-zoom-in';
+        if (!isPdf) $('receiptImg').src = data;
+        $('receiptModal').classList.remove('hidden');
+        if (isPdf) await renderPdf(blob, $('receiptPdf'));
+      });
     }
 
-    // Telefon brauzerləri PDF-i pəncərə daxilində göstərmir, ona görə səhifələri özümüz çəkirik
     async function renderPdf(blob, box) {
       try {
         pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
         const doc = await pdfjsLib.getDocument({ data: await blob.arrayBuffer(), isEvalSupported: false }).promise;
         for (let n = 1; n <= doc.numPages; n++) {
           const page = await doc.getPage(n);
-          const viewport = page.getViewport({ scale: 1.5 });
+          const viewport = page.getViewport({ scale: 2 });
           const canvas = document.createElement('canvas');
           canvas.width = viewport.width;
           canvas.height = viewport.height;
           canvas.className = 'w-full rounded-lg bg-white';
+          canvas.onclick = () => { canvas.classList.toggle('w-full'); canvas.classList.toggle('w-[250%]'); canvas.classList.toggle('max-w-none'); };
           box.appendChild(canvas);
           await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
         }
-      } catch (e) {
+      } catch {
         box.innerHTML = '<p class="text-xs text-slate-600 p-4 text-center">PDF göstərilmədi. Aşağıdakı düymə ilə yükləyin.</p>';
       }
     }
 
-    function openNamesModal() {
-      document.getElementById('namesList').innerHTML = state.buildings.map(b => `
-        <label class="flex items-center gap-2 text-sm">
-          <span class="w-12 text-slate-500">Bina</span>
-          <input data-id="${b.id}" value="${esc(b.label)}" maxlength="20" class="flex-1 px-3 py-2 rounded-xl border border-slate-300" />
-        </label>`).join('');
-      openModal('namesModal');
-    }
-
-    async function saveNames() {
-      const changes = [...document.querySelectorAll('#namesList input')]
-        .map(i => ({ id: Number(i.dataset.id), label: i.value.trim().replace(/^bina\s+/i, '') }))
-        .filter(x => x.label && x.label !== byId(x.id).label);
-      const btn = document.getElementById('btnSaveNames');
-      btn.disabled = true;
-      let ok = true;
-      for (const c of changes) {
-        ok = (await call('set_building_name', { p_building: c.id, p_label: c.label })).ok;
-        if (!ok) break;
+    // ---------- aylıq borc ----------
+    function monthList() {
+      const now = new Date();
+      const set = new Set(state.debts.map(d => d.month));
+      for (let i = -12; i <= 3; i++) {
+        const d = new Date(now.getFullYear(), now.getMonth() + i, 1);
+        set.add(`${d.getFullYear()}-${pad(d.getMonth() + 1)}`);
       }
-      btn.disabled = false;
-      await refresh();
-      if (ok) closeModal('namesModal');
+      return [...set].sort().reverse();
+    }
+    const monthOptions = selected => monthList().map(m => `<option value="${m}" ${m === selected ? 'selected' : ''}>${monthName(m)}</option>`).join('');
+
+    function openMonth(month = today().slice(0, 7)) {
+      const rows = state.debts.filter(d => d.month === month);
+      show('Aylıq borc', `
+        ${field('Ay', `<select onchange="openMonth(this.value)" id="monthSel" class="${inputCls}">${monthOptions(month)}</select>`)}
+        ${field('Son ödəmə tarixi', `<input id="monthDue" type="date" value="${rows[0]?.due || ''}" class="${inputCls}" />`)}
+        <p class="text-xs text-slate-500">${rows.length ? 'Bu ay artıq yazılıb, rəqəmləri redaktə edə bilərsiniz. Xananı boşaltsanız, borc silinir.' : 'Borcu olmayan binanı boş saxlayın.'}</p>
+        ${state.buildings.map(b => `<label class="flex items-center gap-2"><span class="w-20 text-slate-600">${esc(bName(b.id))}</span>
+          <input data-b="${b.id}" type="number" inputmode="decimal" step="0.01" min="0" value="${rows.find(d => d.building_id === b.id)?.amount ?? ''}" class="flex-1 px-3 py-2 rounded-xl border border-slate-300" /></label>`).join('')}
+        ${bigBtn('Yadda saxla', 'saveMonth()')}`);
     }
 
-    function openUsersModal() {
-      newUserSelectedBuildings = [];
-      renderUsersList();
-      renderNewUserBuildings();
-      openModal('usersModal');
+    function saveMonth() {
+      const items = [...document.querySelectorAll('#modalBody input[data-b]')].map(i => ({ building: Number(i.dataset.b), amount: Number(i.value || 0) }));
+      if (items.some(i => !(i.amount >= 0))) return alert('Məbləğlər mənfi ola bilməz');
+      const month = $('monthSel').value;
+      const removed = state.debts.filter(d => d.month === month && items.find(i => i.building === d.building_id)?.amount === 0).length;
+      if (removed && !confirm(`${removed} binanın borcu silinəcək. Davam edilsin?`)) return;
+      once(async () => {
+        if ((await call('save_month', { p_month: month, p_due: $('monthDue').value || null, p_items: items })).ok) await done();
+      });
     }
 
-    function renderUsersList() {
-      document.getElementById('usersList').innerHTML = state.users.map(u => {
-        const canDel = isSuperAdmin() && u.role !== 'super_admin';
-        const roleTxt = u.role === 'super_admin' ? 'Super Admin' : u.role === 'admin' ? 'Admin' : 'Komendant';
-        return `
-          <div class="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs">
-            <div>
-              <div class="font-bold text-slate-900">${u.name}</div>
-              <div class="text-slate-500">${roleTxt} • Binalar: ${u.buildings.length === 12 ? 'Hamısı' : u.buildings.map(id => esc(byId(id)?.label ?? id)).join(', ')}</div>
-            </div>
-            ${canDel ? `<button onclick="deleteUser('${u.id}')" class="p-1.5 rounded-lg bg-white border border-slate-200 text-rose-600"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>` : ''}
-          </div>`;
-      }).join('');
-      lucide.createIcons();
+    // ---------- ümumi köhnə borc ----------
+    function openOldDebt() {
+      show('Ümumi köhnə borc', `
+        ${field('Başlanğıc məbləğ (AZN)', `<input id="oldAmount" type="number" inputmode="decimal" step="0.01" min="0" value="${state.oldDebt}" class="${inputCls}" />`)}
+        <p class="text-xs text-slate-500">Ödənişlərlə silinən hissə bu məbləğdən avtomatik çıxılır.</p>
+        ${bigBtn('Yadda saxla', 'saveOldDebt()')}`);
+    }
+    function saveOldDebt() {
+      const v = $('oldAmount').value;
+      if (v === '' || !(Number(v) >= 0)) return alert('Məbləğ yazın');
+      once(async () => { if ((await call('set_old_debt', { p_amount: Number(v) })).ok) await done(); });
     }
 
-    function renderNewUserBuildings() {
-      document.getElementById('newUserBuildings').innerHTML = state.buildings.map(b => {
-        const sel = newUserSelectedBuildings.includes(b.id);
-        return `<button type="button" onclick="toggleNewUserB(${b.id})" class="px-2 py-1 rounded-lg text-[11px] font-semibold ${sel ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600'}">B${esc(b.label)}</button>`;
-      }).join('');
+    // ---------- profil ----------
+    let picked = [];
+    function openProfile() {
+      picked = [...state.me.buildings];
+      show('Profil', `
+        <p class="text-xs text-slate-500">Binalarım:</p>
+        <div id="pickBox" class="flex flex-wrap gap-1.5">${chips(picked, 'togglePick')}</div>
+        ${bigBtn('Binaları yadda saxla', 'saveMyBuildings()')}
+        <div class="border-t border-slate-200 pt-3 space-y-2">
+          <p class="font-bold">Kodu dəyiş</p>
+          <input id="oldPin" type="password" inputmode="numeric" maxlength="4" placeholder="Köhnə kod" class="${inputCls}" />
+          <input id="newPin" type="password" inputmode="numeric" maxlength="4" placeholder="Yeni 4 rəqəmli kod" class="${inputCls}" />
+          ${bigBtn('Kodu dəyiş', 'changePin()', 'bg-slate-900')}
+        </div>`);
+    }
+    function togglePick(id) { picked = flip(picked, id); $('pickBox').innerHTML = chips(picked, 'togglePick'); }
+    function saveMyBuildings() {
+      if (!picked.length) return alert('Ən azı bir bina seçin');
+      once(async () => {
+        if (!(await call('set_my_buildings', { p_buildings: picked })).ok) return;
+        combine = null;
+        localStorage.removeItem(COMBINE_KEY + state.me.id);
+        await done();
+      });
+    }
+    function changePin() {
+      once(async () => {
+        const { ok, data } = await call('change_pin', { p_old: $('oldPin').value, p_new: $('newPin').value });
+        if (!ok) return;
+        if (data.error) return alert(data.error);
+        alert('Kod dəyişdirildi');
+        closeModal();
+      });
     }
 
-    function toggleNewUserB(id) {
-      newUserSelectedBuildings = newUserSelectedBuildings.includes(id) ? newUserSelectedBuildings.filter(x => x !== id) : [...newUserSelectedBuildings, id];
-      renderNewUserBuildings();
+    // ---------- istifadəçilər ----------
+    function openUsers() {
+      picked = [];
+      show(`İstifadəçilər (${state.users.length}/20)`, `
+        ${state.users.map(u => `<div class="flex items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs">
+          <div><div class="font-bold">${esc(u.name)}${u.active ? '' : ' <span class="text-rose-600">(bloklanıb)</span>'}</div>
+          <div class="text-slate-500">${roleName(u.role)} • Binalar: ${u.buildings.map(id => esc(label(id))).join(', ')}</div></div>
+          ${isSuper() || u.role === 'komendant' || u.id === state.me.id ? btn('Redaktə', `openUser('${u.id}')`, WHITE, 'pencil') : ''}
+        </div>`).join('')}
+        <div class="border-t border-slate-200 pt-3 space-y-2">
+          <p class="font-bold">Yeni istifadəçi</p>
+          <input id="uName" type="text" maxlength="40" placeholder="Ad, soyad" class="${inputCls}" />
+          <input id="uPin" type="text" inputmode="numeric" maxlength="4" placeholder="4 rəqəmli kod" class="${inputCls}" />
+          <select id="uRole" class="${inputCls}"><option value="komendant">Komendant</option>${isSuper() ? '<option value="admin">Admin</option>' : ''}</select>
+          <div id="pickBox" class="flex flex-wrap gap-1.5">${chips(picked, 'togglePick')}</div>
+          ${bigBtn('Əlavə et', 'addUser()')}
+        </div>`);
     }
-
-    async function addUser() {
-      const name = document.getElementById('newUserName').value.trim();
-      const pin = document.getElementById('newUserPin').value.trim();
-      const role = document.getElementById('newUserRole').value;
-      if (!name || !/^\d{4}$/.test(pin)) { alert('Ad və 4 rəqəmli PIN yazın'); return; }
-      const buildings = newUserSelectedBuildings.length ? newUserSelectedBuildings : (role === 'admin' ? state.buildings.map(x => x.id) : [state.buildings[0].id]);
-      if (!(await call('add_user', { p_name: name, p_pin: pin, p_role: role, p_buildings: buildings })).ok) return;
-      document.getElementById('newUserName').value = '';
-      document.getElementById('newUserPin').value = '';
-      newUserSelectedBuildings = [];
-      await refresh();
-      renderUsersList();
-      renderNewUserBuildings();
+    function addUser() {
+      if (!picked.length) return alert('Bina seçin');
+      once(async () => {
+        const { ok } = await call('add_user', { p_name: $('uName').value, p_pin: $('uPin').value.trim(), p_role: $('uRole').value, p_buildings: picked });
+        if (ok) { await refresh(); openUsers(); }
+      });
     }
-
-    async function deleteUser(id) {
+    function openUser(id) {
+      const u = state.users.find(x => x.id === id);
+      const other = u.id !== state.me.id && u.role !== 'super_admin';
+      picked = [...u.buildings];
+      show('İstifadəçini redaktə et', `
+        ${field('Ad, soyad', `<input id="uName" maxlength="40" value="${esc(u.name)}" class="${inputCls}" />`)}
+        <p class="text-xs text-slate-500">Binalar:</p>
+        <div id="pickBox" class="flex flex-wrap gap-1.5">${chips(picked, 'togglePick')}</div>
+        ${isSuper() && other ? field('Rol', `<select id="uRole" class="${inputCls}">${['komendant', 'admin'].map(r => `<option value="${r}" ${u.role === r ? 'selected' : ''}>${roleName(r)}</option>`).join('')}</select>`) : ''}
+        ${field('Yeni kod (dəyişmirsinizsə boş saxlayın)', `<input id="uPin" inputmode="numeric" maxlength="4" class="${inputCls}" />`)}
+        ${other ? `<label class="flex items-center gap-2"><input id="uActive" type="checkbox" class="w-4 h-4" ${u.active ? 'checked' : ''} /> Aktiv (girişə icazə var)</label>` : ''}
+        ${bigBtn('Yadda saxla', `saveUser('${u.id}')`)}
+        ${isSuper() && other ? bigBtn('İstifadəçini sil', `deleteUser('${u.id}')`, 'bg-rose-600') : ''}`);
+    }
+    function saveUser(id) {
+      if (!picked.length) return alert('Ən azı bir bina seçin');
+      once(async () => {
+        const { ok } = await call('update_user', {
+          p_id: id, p_name: $('uName').value, p_buildings: picked,
+          p_role: $('uRole')?.value ?? null, p_pin: $('uPin').value.trim(), p_active: $('uActive')?.checked ?? null
+        });
+        if (ok) { await refresh(); openUsers(); }
+      });
+    }
+    function deleteUser(id) {
       if (!confirm('İstifadəçi silinsin?')) return;
-      if (!(await call('delete_user', { p_id: id })).ok) return;
-      await refresh();
-      renderUsersList();
+      once(async () => { if ((await call('delete_user', { p_id: id })).ok) { await refresh(); openUsers(); } });
+    }
+
+    // ---------- bina adları ----------
+    function openNames() {
+      show('Bina adları', `<p class="text-xs text-slate-500">Yalnız nömrəni yazın, məsələn: 4 və ya 4a</p>
+        ${state.buildings.map(b => `<label class="flex items-center gap-2"><span class="w-12 text-slate-500">Bina</span>
+          <input data-b="${b.id}" value="${esc(b.label)}" maxlength="20" class="flex-1 px-3 py-2 rounded-xl border border-slate-300" /></label>`).join('')}
+        ${bigBtn('Yadda saxla', 'saveNames()')}`);
+    }
+    function saveNames() {
+      const changes = [...document.querySelectorAll('#modalBody input[data-b]')]
+        .map(i => ({ id: Number(i.dataset.b), label: i.value.trim().replace(/^bina\s+/i, '') }))
+        .filter(x => x.label && x.label !== label(x.id));
+      once(async () => {
+        for (const c of changes) if (!(await call('set_building_name', { p_building: c.id, p_label: c.label })).ok) return;
+        await done();
+      });
+    }
+
+    // ---------- tarixçə ----------
+    function openHistory() {
+      once(async () => {
+        const { ok, data } = await call('get_history');
+        if (!ok) return;
+        show('Tarixçə (son 500)', data.map(x => `<div class="border border-slate-200 rounded-xl px-3 py-2 text-xs">
+          <div class="flex justify-between gap-2"><b>${esc(x.action)}</b><span class="text-slate-400 shrink-0">${new Date(x.at).toLocaleString('az-AZ')}</span></div>
+          <div class="text-slate-600 break-words">${esc(x.user_name)}${x.detail ? ' — ' + esc(x.detail) : ''}</div></div>`).join('') || '<p class="text-xs text-slate-400">Hələ boşdur.</p>');
+      });
+    }
+
+    // ---------- hesabat ----------
+    function openReport() {
+      const ids = visibleIds();
+      if (!ids.length) return alert('Əvvəlcə bina seçin');
+      show('Hesabat', `
+        <p class="text-xs text-slate-500">Ekranda seçilmiş ${ids.length} bina üzrə.</p>
+        ${field('Ay', `<select id="repMonth" class="${inputCls}">${monthOptions(today().slice(0, 7))}</select>`)}
+        ${bigBtn('Excel faylını yüklə', 'exportExcel()', 'bg-emerald-600')}
+        ${bigBtn('Borc siyahısını WhatsApp-a göndər', 'shareWhatsApp()', 'bg-green-600')}`);
+    }
+
+    function exportExcel() {
+      if (!window.XLSX) return alert('Excel kitabxanası yüklənmədi. İnterneti yoxlayın.');
+      const m = $('repMonth').value, ids = visibleIds(), g = general();
+      const azn = c => c / 100;
+      const monthPays = state.payments.filter(p => !p.archived && ids.includes(p.building_id) && p.date.startsWith(m));
+      const summary = [['Bina', `${monthName(m)} borcu`, `${monthName(m)} ödənişi`, 'Cəmi aylıq borc', 'Cəmi ödənilən', 'Qalıq (bu gün)', 'Ümumi köhnə borca gedən'],
+        ...ids.map(id => {
+          const c = state.calc[id];
+          return [bName(id), azn(c.debts.filter(d => d.month === m).reduce((s, d) => s + d.total, 0)),
+            azn(monthPays.filter(p => p.building_id === id).reduce((s, p) => s + cents(p.amount), 0)),
+            azn(c.debt), azn(c.paid), azn(c.left), azn(c.surplus)];
+        }),
+        [], ['Ümumi köhnə borc', azn(g.start)], ['Ümumi köhnə borcun qalığı', azn(g.left)]];
+      const list = [['Tarix', 'Bina', 'Məbləğ', 'Qeyd', 'Yazan'], ...monthPays.map(p => [p.date, bName(p.building_id), Number(p.amount), p.note || '', p.by_name || ''])];
+      const book = XLSX.utils.book_new();
+      for (const [name, rows] of [['Xülasə', summary], ['Ödənişlər', list]]) {
+        const sheet = XLSX.utils.aoa_to_sheet(rows);
+        sheet['!cols'] = rows[0].map(() => ({ wch: 22 }));
+        XLSX.utils.book_append_sheet(book, sheet, name);
+      }
+      XLSX.writeFile(book, `12-bina-hesabat-${m}.xlsx`);
+    }
+
+    function shareWhatsApp() {
+      const ids = visibleIds(), t = totals(ids), g = general();
+      const lines = [`Elektrik borcu (${today()})`, '',
+        ...ids.map(id => `${bName(id)}: ${fmt(state.calc[id].left)}${state.calc[id].overdue ? ' (vaxtı keçib)' : ''}`),
+        '', `Aylıq borcların qalığı: ${fmt(t.left)}`, `Ümumi köhnə borcun qalığı: ${fmt(g.left)}`];
+      if (filter === 'all') lines.push(`CƏMİ: ${fmt(t.left + g.left)}`);
+      window.open('https://wa.me/?text=' + encodeURIComponent(lines.join('\n')), '_blank', 'noopener');
     }
 
     refresh();
