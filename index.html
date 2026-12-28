@@ -23,6 +23,249 @@
     input, select, textarea { font-size: 16px !important; }
     html, body { overscroll-behavior-y: contain; touch-action: manipulation; }
   </style>
+
+  <style id="premium-lux-theme">
+    :root {
+      --ink: #101827;
+      --navy: #111c2e;
+      --navy-2: #18263b;
+      --gold: #c6a66b;
+      --gold-light: #ead7ad;
+      --surface: #ffffff;
+      --muted: #718096;
+      --line: #e8edf3;
+    }
+
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
+      color: var(--ink) !important;
+      background:
+        radial-gradient(ellipse at 12% 0%, rgba(198,166,107,.10), transparent 32rem),
+        linear-gradient(180deg, #f5f7fa 0%, #eef2f6 100%) !important;
+      letter-spacing: -.012em;
+    }
+
+    button, a, input, select, textarea { transition: all .22s ease; }
+    button { -webkit-tap-highlight-color: transparent; }
+    button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+      outline: 3px solid rgba(198,166,107,.42) !important;
+      outline-offset: 2px;
+    }
+
+    /* Login / registration */
+    #authScreen {
+      position: relative;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 18% 18%, rgba(198,166,107,.22), transparent 26rem),
+        radial-gradient(circle at 85% 85%, rgba(56,83,117,.42), transparent 30rem),
+        linear-gradient(135deg, #0b1422, #17263b 58%, #101a2a) !important;
+    }
+    #authScreen::before, #authScreen::after {
+      content: "";
+      position: absolute;
+      width: 340px; height: 340px;
+      border: 1px solid rgba(234,215,173,.13);
+      border-radius: 50%;
+      pointer-events: none;
+    }
+    #authScreen::before { top: -190px; right: -100px; }
+    #authScreen::after { bottom: -230px; left: -130px; width: 440px; height: 440px; }
+    #authScreen > div {
+      position: relative;
+      z-index: 1;
+      max-width: 420px !important;
+      padding: 30px !important;
+      border: 1px solid rgba(234,215,173,.24) !important;
+      border-radius: 28px !important;
+      background: rgba(255,255,255,.97) !important;
+      box-shadow: 0 28px 90px rgba(0,0,0,.34), 0 2px 8px rgba(0,0,0,.08) !important;
+    }
+    #authScreen h1 { font-size: 21px !important; letter-spacing: -.04em; }
+    #authScreen input {
+      min-height: 48px;
+      border-radius: 13px !important;
+      border-color: #dce3eb !important;
+      background: #f9fafc !important;
+    }
+    #authScreen input:focus {
+      border-color: var(--gold) !important;
+      box-shadow: 0 0 0 4px rgba(198,166,107,.13);
+      background: #fff !important;
+    }
+    #authSubmit {
+      min-height: 49px;
+      border: 0 !important;
+      border-radius: 13px !important;
+      background: linear-gradient(135deg, #18263b, #263b57) !important;
+      box-shadow: 0 9px 20px rgba(17,28,46,.2);
+      letter-spacing: .01em;
+    }
+    #authSubmit:hover { transform: translateY(-1px); box-shadow: 0 13px 25px rgba(17,28,46,.25); }
+    #tabLogin, #tabReg { border-radius: 10px !important; }
+
+    /* Sticky top bar */
+    #app header {
+      background: rgba(15,25,41,.96) !important;
+      border-bottom: 1px solid rgba(234,215,173,.20) !important;
+      box-shadow: 0 8px 28px rgba(9,18,31,.16);
+      color: white;
+    }
+    #app header h1 { color: #fff !important; font-size: 17px !important; letter-spacing: -.035em; }
+    #app header p { color: #c2cad5 !important; }
+    #app header img { border: 1px solid rgba(234,215,173,.38); box-shadow: 0 4px 14px rgba(0,0,0,.2); }
+    #authHeader button:first-child div:first-child { color: #fff !important; }
+    #authHeader button:first-child div:last-child { color: var(--gold-light) !important; }
+    #authHeader button:last-child { background: rgba(255,255,255,.10) !important; color: #fff !important; border: 1px solid rgba(255,255,255,.12); }
+    #authHeader button:last-child:hover { background: rgba(255,255,255,.18) !important; }
+
+    #app main { padding-top: 26px !important; padding-bottom: 40px; }
+    #kinds {
+      background: #e7ebf0 !important;
+      border: 1px solid #dfe5ec;
+      border-radius: 15px !important;
+      padding: 5px !important;
+    }
+    #kinds button { border-radius: 11px !important; padding: 11px 8px !important; }
+    #kinds button.bg-white {
+      color: #17263b !important;
+      box-shadow: 0 3px 12px rgba(18,32,51,.10) !important;
+    }
+
+    /* Summary cards */
+    #stats > div:not(.col-span-2) {
+      position: relative;
+      overflow: hidden;
+      padding: 19px !important;
+      border: 1px solid #e5eaf0 !important;
+      border-radius: 19px !important;
+      background: linear-gradient(145deg, #fff, #fbfcfd) !important;
+      box-shadow: 0 7px 22px rgba(25,39,58,.055) !important;
+    }
+    #stats > div:not(.col-span-2)::after {
+      content: "";
+      position: absolute;
+      right: -22px; top: -28px;
+      width: 92px; height: 92px;
+      border-radius: 50%;
+      background: rgba(198,166,107,.075);
+    }
+    #stats > div:not(.col-span-2) > div:first-child {
+      color: #718096 !important;
+      font-size: 11px !important;
+      text-transform: uppercase;
+      letter-spacing: .09em;
+      font-weight: 700 !important;
+    }
+    #stats > div:not(.col-span-2) > div:last-child {
+      position: relative;
+      z-index: 1;
+      margin-top: 5px;
+      font-size: clamp(20px, 3vw, 27px) !important;
+      letter-spacing: -.045em;
+    }
+
+    /* Buttons */
+    #actions button, #filters button {
+      min-height: 41px;
+      padding: 10px 15px !important;
+      border-radius: 12px !important;
+      font-size: 12px !important;
+      letter-spacing: .005em;
+      box-shadow: 0 2px 7px rgba(17,28,46,.045);
+    }
+    #actions button:first-child {
+      background: linear-gradient(135deg, #1d765d, #239675) !important;
+      box-shadow: 0 6px 15px rgba(35,150,117,.18);
+    }
+    #actions button:not(:first-child), #filters button.bg-white {
+      border: 1px solid #e0e6ed !important;
+      background: #fff !important;
+      color: #34445a !important;
+    }
+    #actions button:hover, #filters button:hover { transform: translateY(-1px); box-shadow: 0 7px 16px rgba(17,28,46,.10); }
+    #filters button.bg-indigo-600 {
+      background: linear-gradient(135deg, #17263b, #304765) !important;
+      box-shadow: 0 5px 13px rgba(23,38,59,.18);
+    }
+
+    /* Building cards and dashboard panels */
+    #buildingsGrid > div {
+      border-radius: 19px !important;
+      border-color: #e4e9ef !important;
+      box-shadow: 0 7px 22px rgba(25,39,58,.055) !important;
+      transition: transform .22s ease, box-shadow .22s ease, border-color .22s ease;
+    }
+    #buildingsGrid > div:hover {
+      transform: translateY(-3px);
+      border-color: rgba(198,166,107,.65) !important;
+      box-shadow: 0 15px 30px rgba(25,39,58,.10) !important;
+    }
+    #buildingsGrid h3 { color: #17263b !important; letter-spacing: -.025em; }
+    #buildingsGrid .bg-slate-50 {
+      background: #f4f6f8 !important;
+      border: 1px solid #edf0f3;
+    }
+    #combinePanel {
+      border-color: rgba(198,166,107,.35) !important;
+      background: linear-gradient(135deg, #fbf8f1, #f5f1e8) !important;
+      border-radius: 18px !important;
+    }
+    #combinePanel p { color: #6e5834 !important; }
+    #combinePanel button.bg-indigo-600,
+    #regBuildings button.bg-indigo-600 {
+      background: linear-gradient(135deg, #17263b, #344b69) !important;
+    }
+
+    /* Modal */
+    #modal { background: rgba(8,16,28,.66) !important; backdrop-filter: blur(9px) !important; }
+    #modal > div {
+      border: 1px solid rgba(255,255,255,.6);
+      border-radius: 24px !important;
+      box-shadow: 0 28px 90px rgba(0,0,0,.30) !important;
+    }
+    #modalTitle { letter-spacing: -.035em; }
+    #modal > div > div:first-child { background: linear-gradient(180deg, #fff, #fbfcfd); }
+    #modalBody input, #modalBody select, #modalBody textarea {
+      border-radius: 12px !important;
+      border-color: #dce3eb !important;
+      background: #fbfcfd;
+    }
+    #modalBody input:focus, #modalBody select:focus, #modalBody textarea:focus {
+      border-color: var(--gold) !important;
+      box-shadow: 0 0 0 4px rgba(198,166,107,.12);
+      outline: none;
+    }
+    #modalBody button, #receiptModal a { border-radius: 12px !important; }
+    #receiptModal > div { border: 1px solid rgba(234,215,173,.25); }
+
+    /* Scrollbars and small details */
+    ::selection { background: rgba(198,166,107,.28); color: #17263b; }
+    ::-webkit-scrollbar { width: 9px; height: 9px; }
+    ::-webkit-scrollbar-thumb { background: #c8d0da; border: 2px solid transparent; background-clip: padding-box; border-radius: 20px; }
+    ::-webkit-scrollbar-thumb:hover { background: #9daaba; border: 2px solid transparent; background-clip: padding-box; }
+
+    @media (min-width: 640px) {
+      #app main { padding-top: 30px !important; }
+      #stats { gap: 16px !important; }
+      #buildingsGrid { gap: 17px !important; }
+      #modal > div { max-height: 88vh !important; }
+    }
+    @media (max-width: 420px) {
+      #authScreen { padding: 18px !important; }
+      #authScreen > div { padding: 23px !important; }
+      #app main { padding-left: 13px !important; padding-right: 13px !important; }
+      #stats { gap: 9px !important; }
+      #stats > div:not(.col-span-2) { padding: 14px !important; }
+      #actions button, #filters button { padding: 9px 11px !important; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
+    }
+  </style>
+
 </head>
 <body class="bg-slate-50 text-slate-800 min-h-screen pb-24">
 
