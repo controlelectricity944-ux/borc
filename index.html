@@ -199,7 +199,7 @@
       buildings: Array.from({ length: 12 }, (_, i) => ({ id: i + 1, label: String(i + 1) }))
     };
     const KINDS = { bina: 'Xüsusi sərfiyyat', sayqac: 'Azərişıqda olmayanlar' };
-    const METER_LABELS = ['1', '2', '3', '9', '10']; // sayqacları Azərişığa keçməyən binalar
+    const METER_IDS = [1, 2, 3, 9, 10]; // sayqacları Azərişığa keçməyən binalar (daxili nömrə: ad dəyişəndə dəyişmir)
     let filter = 'all', together = false, combine = null, tab = 'login', regSelected = [], openBuilding = null;
 
     // ---------- köməkçilər ----------
@@ -282,7 +282,7 @@
     }
     const groupOf = id => state.groups.find(g => g.includes(id)) || [id];
 
-    const meterBuildings = () => state.buildings.filter(b => METER_LABELS.includes(b.label)).map(b => b.id);
+    const meterBuildings = () => state.buildings.filter(b => METER_IDS.includes(b.id)).map(b => b.id);
     // hər iki səhifənin borc və ödənişləri bir ümumi hesaba yığılır
     function compute() {
       const all = state.buildings.map(b => b.id);
@@ -481,7 +481,7 @@
     const keepers = id => state.kind === 'bina'
       ? (state.keepers || state.users.filter(u => u.active !== false)).filter(u => u.buildings?.includes(id)).map(u => u.name)
       : state.meterKeepers.filter(k => k.building_id === id).map(userName);
-    const keeperLine = id => keepers(id).length ? `<div class="text-[11px] font-semibold text-indigo-700">Baxan: ${esc(keepers(id).join(', '))}</div>` : '';
+    const keeperLine = id => keepers(id).length ? `<div class="text-[11px] font-semibold text-indigo-700">Təmsilçi: ${esc(keepers(id).join(', '))}</div>` : '';
     const meterKeeper = () => state.meterKeepers.find(k => meterBuildings().includes(k.building_id));
     const myIds = () => state.kind === 'bina' ? state.me.buildings
       : meterKeeper()?.user_id === state.me.id ? meterBuildings() : [];
