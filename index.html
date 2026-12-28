@@ -16,77 +16,82 @@
   <script src="https://unpkg.com/lucide@latest"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Serif+Display:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <script>
-    // Bütün rənglər tünd "obsidian + şampan qızılı" palitrasına çevrilir
-    const p = (a) => Object.fromEntries([50,100,200,300,400,500,600,700,800,900].map((k,i) => [k, a.split(' ')[i]]));
-    const gold = p('#211d15 #2a241839 #4a402b #6b5b3b #a8936a #c2a976 #d6bd8a #e4d0a4 #eedfbc #f5ebd3'.replace('#2a241839','#2a2418'));
-    const sage = p('#141d18 #1a2a21 #2b4636 #3f674f #6fa487 #7fb596 #8fc4a5 #a3d1b6 #bce0ca #d8efe1');
-    const coral = p('#221516 #2f1a1c #57302f #82433f #c96f66 #d9827a #e5958c #efaaa2 #f4c2bc #fadcd8');
-    tailwind.config = { theme: { extend: { colors: {
-      slate: p('#1c1c20 #212126 #2e2e34 #3d3d44 #97938b #aca79d #c2bdb2 #d8d3c8 #e9e4d9 #f4efe4'),
-      indigo: gold, emerald: sage, green: sage, rose: coral, amber: gold
-    } } } };
+    const mix = (v, n, to = '--card') => `color-mix(in srgb, var(${v}) ${n}%, var(${to}))`;
+    const scale = v => ({50:mix(v,9),100:mix(v,17),200:mix(v,30),300:mix(v,45),400:mix(v,65),500:mix(v,80),600:`var(${v})`,700:`var(${v})`,800:mix(v,75,'--ink'),900:mix(v,60,'--ink')});
+    const neutral = Object.fromEntries([[50,5],[100,9],[200,14],[300,24],[400,62],[500,72],[600,80],[700,88],[800,94],[900,100]].map(([k,n]) => [k, mix('--ink',n)]));
+    tailwind.config = { theme: { extend: { colors: { slate: neutral, indigo: scale('--pri'), emerald: scale('--ok'), green: scale('--ok'), rose: scale('--bad'), amber: scale('--warn') } } } };
+    // Tema: auto (telefonun rejimi), light, dark
+    const THEMES = { auto: ['Avtomatik','monitor'], light: ['İşıqlı','sun'], dark: ['Tünd','moon'] };
+    const darkQuery = matchMedia('(prefers-color-scheme: dark)');
+    const themeMode = () => { try { return THEMES[localStorage.getItem('bina12_theme')] ? localStorage.getItem('bina12_theme') : 'auto'; } catch { return 'auto'; } };
+    function applyTheme() {
+      const m = themeMode(), dark = m === 'dark' || (m === 'auto' && darkQuery.matches);
+      document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+      document.querySelector('meta[name=theme-color]').content = dark ? '#17130f' : '#fbf5ef';
+      document.querySelectorAll('[data-mode]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === m));
+    }
+    function setTheme(m) { try { localStorage.setItem('bina12_theme', m); } catch {} applyTheme(); }
+    const themeBar = () => `<div class="seg">${Object.entries(THEMES).map(([k,[n,i]]) => `<button type="button" data-mode="${k}" aria-pressed="${themeMode() === k}" onclick="setTheme('${k}')"><i data-lucide="${i}" class="w-4 h-4"></i>${n}</button>`).join('')}</div>`;
+    applyTheme();
+    darkQuery.addEventListener('change', applyTheme);
   </script>
   <style>
-    :root { color-scheme: dark; --bg:#0c0c0e; --card:#151518; --line:#2c2b2f; --ivory:#f4efe4; --gold:#d6bd8a; }
-    html { background: var(--bg); -webkit-text-size-adjust: 100%; }
-    body { font-family: Inter, system-ui, sans-serif; background: var(--bg) !important; color: var(--ivory) !important; line-height: 1.5; -webkit-tap-highlight-color: transparent; font-variant-numeric: tabular-nums lining-nums; }
-    html, body { overscroll-behavior-y: contain; touch-action: manipulation; }
-    h1,h2,h3,.serif { font-family: "Noto Serif Display", Georgia, serif; font-weight: 500 !important; }
-
-    /* telefonda oxunaqlı ölçülər */
+    :root { color-scheme: light; --bg:#fbf5ef; --card:#ffffff; --ink:#2a211d; --pri:#a4492a; --on:#fff; --ok:#1e6b4c; --bad:#b3303f; --warn:#80590a; --line:#ecdfd5;
+      --peach:#ffdbcb; --mint:#cdeedb; --butter:#fde8a9; --sky:#d5e6fb; --lilac:#eadffa; }
+    :root[data-theme=dark] { color-scheme: dark; --bg:#17130f; --card:#231d19; --ink:#f3e9e2; --pri:#ffb597; --on:#4a1b07; --ok:#86d8b0; --bad:#ffb0b4; --warn:#f1c765; --line:#3b312b;
+      --peach:#57301f; --mint:#1d4232; --butter:#4a3b0f; --sky:#1f3652; --lilac:#38294f; }
+    html { background: var(--bg); -webkit-text-size-adjust: 100%; overscroll-behavior-y: contain; touch-action: manipulation; }
+    body { font-family: Inter, system-ui, sans-serif; background: var(--bg) !important; color: var(--ink) !important; -webkit-tap-highlight-color: transparent; font-variant-numeric: tabular-nums; }
     .text-\[10px\] { font-size: 12px !important; }
     .text-\[11px\] { font-size: 13px !important; }
     .text-xs { font-size: 14px !important; line-height: 1.5 !important; }
-    input, select, textarea { font-size: 16px !important; min-height: 48px; background: #0f0f12 !important; color: var(--ivory) !important; border: 1px solid #3d3d44 !important; border-radius: 10px !important; }
-    input[type=checkbox] { min-height: 0; accent-color: var(--gold); }
-    input[type=file] { padding: 9px; }
-    ::placeholder { color: #8d8981; }
-    :focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
-
-    .bg-white:not(canvas), .bg-white\/90 { background-color: var(--card) !important; }
-    .shadow-sm, .shadow, .shadow-xl, .shadow-2xl { box-shadow: none !important; }
-    .rounded-3xl { border-radius: 20px !important; }
-    .rounded-2xl { border-radius: 14px !important; }
-    #authScreen > div, #modal > div, #receiptModal > div { border: 1px solid var(--line); }
-    #modal, #receiptModal { background: rgba(0,0,0,.76) !important; }
-    header { padding-top: env(safe-area-inset-top); background: rgba(12,12,14,.86) !important; border-color: var(--line) !important; }
-
-    /* düymələr */
-    button { min-height: 44px; transition: transform .12s, background-color .2s, color .2s; }
-    button:active, [onclick^="showBuilding"]:active { transform: scale(.975); }
-    .bg-indigo-600, .bg-emerald-600, .bg-green-600 { background: var(--gold) !important; color: #17130a !important; }
-    .bg-slate-900, #pullInfo { background: var(--ivory) !important; color: #141416 !important; }
-    .bg-slate-500 { background: transparent !important; border: 1px solid #45444a; color: var(--ivory) !important; }
-    .bg-rose-600 { background: #8f3f3a !important; color: #fff !important; }
-
-    /* süzgəclər: bir sətirdə, barmaqla sürüşdürülür */
-    #filters, #actions { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: -16px; padding-inline: 16px; }
+    input, select, textarea { font-size: 16px !important; min-height: 50px; background: var(--card) !important; color: var(--ink) !important; border: 1px solid var(--line) !important; border-radius: 14px !important; }
+    input[type=checkbox] { min-height: 0; }
+    :focus-visible { outline: 3px solid var(--pri); outline-offset: 2px; }
+    .bg-white:not(canvas) { background-color: var(--card) !important; }
+    .rounded-2xl, .rounded-3xl { border-radius: 24px !important; }
+    .shadow-sm { box-shadow: 0 2px 10px rgb(70 35 10 / .08) !important; }
+    header { background: var(--bg) !important; border: 0 !important; padding-top: env(safe-area-inset-top); }
+    #modal, #receiptModal { background: rgb(0 0 0 / .55) !important; }
+    button { min-height: 44px; border-radius: 99px; transition: transform .15s, filter .2s; }
+    button:hover { filter: brightness(.96); }
+    button:active, [onclick^="showBuilding"]:active { transform: scale(.96); }
+    .bg-indigo-600, .bg-emerald-600, .bg-green-600, .bg-rose-600, .bg-slate-900, #pullInfo { background: var(--pri) !important; color: var(--on) !important; }
+    .bg-rose-600 { background: var(--bad) !important; color: var(--card) !important; }
+    .bg-slate-500 { background: var(--lilac) !important; color: var(--ink) !important; }
+    #filters, #actions { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: -16px; padding: 2px 16px; }
     #filters > *, #actions > * { flex: none; border-radius: 99px; padding-inline: 16px; }
-    #kinds { background: var(--card); border: 1px solid var(--line); }
-    #kinds button { line-height: 1.3; padding-inline: 6px; }
-    #kinds .bg-white { background: #2a2418 !important; color: var(--gold) !important; }
+    #kinds button { line-height: 1.3; border-radius: 99px; }
+    #kinds { border-radius: 99px; }
+    #kinds .bg-white { background: var(--peach) !important; }
+    .num { min-width: 52px; height: 52px; padding: 0 8px; border-radius: 18px; display: grid; place-items: center; background: var(--peach); font-size: 22px; font-weight: 700; }
 
-    #stats { display: block; }
-    .hero { padding: 14px 0 6px; }
-    .hero .sum { font-size: clamp(44px, 14vw, 64px); line-height: 1.15; color: var(--ivory); }
-    .hero dl { margin-top: 16px; border-top: 1px solid var(--line); }
-    .hero dl div { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 14px; color: #aca79d; }
-    .hero dd { color: var(--ivory); font-weight: 600; white-space: nowrap; }
-    .num { min-width: 52px; height: 52px; padding: 0 8px; border: 1px solid #6b5b3b; border-radius: 10px; display: grid; place-items: center; color: var(--gold); font-size: 24px; }
-
-    @media (max-width: 639px) {
-      body { padding-bottom: calc(100px + env(safe-area-inset-bottom)) !important; }
-      #actions > :first-child { position: fixed; z-index: 40; left: 16px; right: 16px; bottom: calc(14px + env(safe-area-inset-bottom)); min-height: 54px; font-size: 16px !important; border-radius: 14px; box-shadow: 0 8px 30px #000b; }
-    }
-    #app { animation: in .45s ease-out; }
-    #modal > div { animation: up .28s cubic-bezier(.2,.8,.2,1); }
-    @keyframes in { from { opacity: 0 } }
+    #stats { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 12px; }
+    .tile { border-radius: 28px; padding: 16px; background: var(--card); box-shadow: 0 3px 14px rgb(70 35 10 / .09); text-align: left; min-width: 0; font-size: 14px; }
+    .wide { grid-column: span 2; }
+    .big { display: block; font-size: clamp(22px, 7vw, 32px); font-weight: 800; letter-spacing: -.02em; }
+    .wide .big { font-size: clamp(40px, 12vw, 56px); }
+    .bars { display: flex; align-items: flex-end; gap: 8px; height: 110px; margin-top: 12px; }
+    .bars > div { flex: 1; text-align: center; font-size: 12px; }
+    .bars span { display: flex; align-items: flex-end; justify-content: center; gap: 3px; height: 90px; }
+    .bars i { width: 40%; max-width: 16px; border-radius: 8px 8px 3px 3px; background: var(--pri); }
+    .bars i + i { background: var(--ok); }
+    .seg { display: grid; grid-template-columns: repeat(3,1fr); gap: 4px; padding: 4px; border: 1px solid var(--line); border-radius: 99px; }
+    .seg button { display: flex; flex-direction: column; align-items: center; font-size: 13px; padding: 4px; }
+    .seg [aria-pressed=true] { background: var(--peach); font-weight: 700; }
+    #nav { position: fixed; z-index: 30; inset: auto 0 0; display: grid; grid-template-columns: repeat(4,1fr); background: var(--card); border-top: 1px solid var(--line); padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); }
+    #nav button { display: flex; flex-direction: column; align-items: center; font-size: 12px; font-weight: 600; position: relative; }
+    #badge { position: absolute; top: 0; left: calc(50% + 4px); background: var(--bad); color: var(--card); border-radius: 99px; padding: 0 6px; }
+    #buildingsGrid { scroll-margin-top: 90px; }
+    body { padding-bottom: calc(160px + env(safe-area-inset-bottom)) !important; }
+    #actions > :first-child { position: fixed; z-index: 31; right: 16px; bottom: calc(80px + env(safe-area-inset-bottom)); min-height: 56px; border-radius: 20px; box-shadow: 0 8px 24px rgb(0 0 0 / .3); }
+    @media (min-width: 900px) { #stats { grid-template-columns: repeat(4,1fr); } #nav { max-width: 480px; margin: auto; border-radius: 28px 28px 0 0; } }
+    #modal > div { animation: up .25s ease-out; }
     @keyframes up { from { transform: translateY(40px); opacity: 0 } }
-    #splash { position: fixed; inset: 0; display: grid; place-content: center; text-align: center; color: var(--gold); font-size: 30px; }
-    #splash small { display: block; font: 14px Inter, sans-serif; color: #97938b; animation: pulse 1.2s infinite alternate; }
-    @keyframes pulse { to { opacity: .3 } }
+    #splash { position: fixed; inset: 0; display: grid; place-content: center; text-align: center; font-size: 28px; font-weight: 800; }
+    #splash small { display: block; font-size: 14px; font-weight: 400; }
     body:has(#app:not(.hidden)) #splash, body:has(#authScreen:not(.hidden)) #splash { display: none; }
     @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
   </style>
@@ -128,7 +133,7 @@
   <div id="pullInfo" class="hidden fixed top-2 left-1/2 -translate-x-1/2 z-[80] bg-slate-900 text-white text-xs font-semibold px-3 py-1.5 rounded-full shadow"></div>
 
   <div id="app" class="hidden">
-    <header class="bg-white/90 backdrop-blur border-b border-slate-200 sticky top-0 z-30">
+    <header class="bg-white backdrop-blur border-b border-slate-200 sticky top-0 z-30">
       <div class="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
         <div class="flex items-center gap-2.5">
           <div>
@@ -141,17 +146,18 @@
     </header>
 
     <main class="max-w-5xl mx-auto px-4 pt-5 space-y-4">
-      <section id="kinds" class="grid grid-cols-2 gap-1 bg-slate-200/70 rounded-xl p-1 text-xs font-semibold"></section>
+      <section id="kinds" class="grid grid-cols-2 gap-1 bg-slate-200 rounded-xl p-1 text-xs font-semibold"></section>
       <section id="stats" class="grid grid-cols-2 gap-3"></section>
       <section id="meterKeeper" class="hidden"></section>
       <section id="actions" class="flex flex-wrap gap-2"></section>
       <section id="filters" class="flex flex-wrap gap-2"></section>
-      <section id="combinePanel" class="hidden bg-indigo-50/70 border border-indigo-200 rounded-2xl p-3.5">
+      <section id="combinePanel" class="hidden bg-indigo-50 border border-indigo-200 rounded-2xl p-3.5">
         <p class="text-xs font-semibold text-indigo-900 mb-2">Birləşdirmək istədiyiniz binaları seçin:</p>
         <div id="combineChips" class="flex flex-wrap gap-1.5"></div>
       </section>
       <section id="buildingsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5"></section>
     </main>
+    <nav id="nav"><button type="button" onclick="scrollTo({top:0,behavior:'smooth'})"><i data-lucide="house" class="w-6 h-6"></i>Əsas</button><button type="button" onclick="$('buildingsGrid').scrollIntoView({behavior:'smooth'})"><i data-lucide="building-2" class="w-6 h-6"></i>Binalar</button><button type="button" onclick="openNotices()"><i data-lucide="bell" class="w-6 h-6"></i>Bildirişlər<span id="badge" class="hidden"></span></button><button type="button" onclick="openProfile()"><i data-lucide="user-round" class="w-6 h-6"></i>Profil</button></nav>
   </div>
 
   <!-- Ümumi pəncərə (bütün formalar burada açılır) -->
@@ -522,13 +528,7 @@
         </button>
         <button onclick="logout()" title="Çıxış" class="p-2 rounded-xl bg-slate-100 text-slate-600"><i data-lucide="log-out" class="w-4 h-4"></i></button>`;
 
-      // köhnə borc ayrıca kart deyil, cəmin içindədir
-      const row = (name, value) => `<div><dt>${name}</dt><dd>${fmt(value)}</dd></div>`;
-      $('stats').innerHTML = `<div class="hero">
-        <div class="text-slate-500 text-xs">Qalıq borc</div>
-        <div class="sum serif">${fmt(g.left + total.left)}</div>
-        <dl>${row('Ödənilən', total.paid)}${row(KINDS.bina + ' borcu', state.leftBy.bina)}${row('Ev borcları', state.leftBy.sayqac)}${row('Köhnə borc', g.left)}</dl></div>` +
-        (total.overdue ? `<div class="text-xs font-semibold text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2 mt-2">Vaxtı keçmiş borc: ${fmt(total.overdue)}</div>` : '');
+      renderBento(g, total);
 
       $('actions').innerHTML =
         btn('Ödəniş yaz', 'openPayment(null)', 'bg-emerald-600 text-white', 'plus-circle') +
@@ -552,6 +552,46 @@
       else grid = units(ids).map(u => u.length > 1 ? combinedCard(u) : buildingCard(u[0])).join('');
       $('buildingsGrid').innerHTML = grid;
       icons();
+    }
+
+    // ---------- bento paneli ----------
+    let weather = null;
+    async function loadWeather() {
+      try {
+        const r = await fetch('https://api.open-meteo.com/v1/forecast?latitude=40.41&longitude=49.87&current=temperature_2m,weather_code,wind_speed_10m&timezone=auto');
+        weather = (await r.json()).current;
+        if (state.me) render();
+      } catch {}
+    }
+    loadWeather(); setInterval(loadWeather, 1800000);
+    const sky = c => c === 0 ? 'Aydın ☀️' : c <= 3 ? 'Buludlu ⛅' : c <= 48 ? 'Dumanlı 🌫️' : c <= 67 || (c >= 80 && c <= 82) ? 'Yağışlı 🌧️' : c <= 86 ? 'Qarlı ❄️' : 'Tufan ⛈️';
+    const watched = () => visibleIds().filter(id => isAdmin() || myIds().includes(id));
+    const tile = (bg, html, cls = '') => `<div class="tile ${cls}" style="background:var(${bg})">${html}</div>`;
+
+    function renderBento(g, total) {
+      const debtors = watched().filter(id => state.calc[id].left > 0).sort((a, b) => state.calc[b].overdue - state.calc[a].overdue || state.calc[b].left - state.calc[a].left);
+      const now = new Date();
+      const months = [5,4,3,2,1,0].map(i => { const d = new Date(now.getFullYear(), now.getMonth() - i, 1); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`; });
+      const sum = list => list.reduce((s, x) => s + cents(x.amount), 0);
+      const data = months.map(m => [m, sum(state.debts.filter(d => d.kind === state.kind && d.month === m)), sum(state.payments.filter(p => p.kind === state.kind && !p.archived && p.date.startsWith(m)))]);
+      const max = Math.max(1, ...data.flatMap(d => [d[1], d[2]]));
+      $('stats').innerHTML =
+        tile('--peach', `Qalıq borc<b class="big">${fmt(g.left + total.left)}</b>Xüsusi: ${fmt(state.leftBy.bina)}, ev: ${fmt(state.leftBy.sayqac)}, köhnə: ${fmt(g.left)}`, 'wide') +
+        tile('--mint', `Ödənilən<b class="big">${fmt(total.paid)}</b>`) +
+        tile('--butter', `Vaxtı keçmiş<b class="big">${fmt(total.overdue)}</b>`) +
+        tile('--sky', weather ? `Bakıda hava<b class="big">${Math.round(weather.temperature_2m)}°</b>${sky(weather.weather_code)}<br>Külək ${Math.round(weather.wind_speed_10m)} km/s` : 'Bakıda hava<b class="big">—</b>') +
+        tile('--lilac', `Gözləyən işlər<b class="big">${debtors.length}</b>${debtors.slice(0, 3).map(id => `<button type="button" class="flex w-full justify-between gap-1" onclick="showBuilding(${id})"><span>${esc(bName(id))}</span><b>${fmt(state.calc[id].left)}</b></button>`).join('') || 'Borc yoxdur 🎉'}`) +
+        tile('--card', `<b>Son 6 ay</b><div style="color:var(--pri)">● Yazılan borc <span style="color:var(--ok)">● Ödəniş</span></div><div class="bars">${data.map(([m, d, p]) => `<div title="${monthName(m)}: borc ${fmt(d)}, ödəniş ${fmt(p)}"><span><i style="height:${d / max * 100}%"></i><i style="height:${p / max * 100}%"></i></span>${MONTHS[Number(m.slice(5)) - 1].slice(0, 3)}</div>`).join('')}</div>`, 'wide');
+      const late = watched().filter(id => state.calc[id].overdue > 0).length;
+      $('badge').textContent = late;
+      $('badge').classList.toggle('hidden', !late);
+    }
+
+    function openNotices() {
+      const late = watched().filter(id => state.calc[id].overdue > 0).map(id => `<button type="button" onclick="showBuilding(${id})" class="w-full text-left rounded-2xl bg-rose-100 p-4"><b>${esc(bName(id))}</b>: vaxtı keçmiş borc ${fmt(state.calc[id].overdue)}</button>`);
+      const recent = state.payments.filter(p => p.kind === state.kind && watched().includes(p.building_id)).sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id).slice(0, 5)
+        .map(p => `<div class="rounded-2xl bg-emerald-100 p-4"><b>${esc(bName(p.building_id))}</b>: ${fmt(cents(p.amount))} ödəniş, ${p.date}</div>`);
+      show('Bildirişlər', [...late, ...recent].join('') || '<p>Yeni bildiriş yoxdur.</p>');
     }
 
     const numbers = t => `<div class="border-t border-slate-200 pt-2">${[
@@ -650,7 +690,7 @@
       }).join('') || '<p class="text-xs text-slate-400">Hələ borc yazılmayıb.</p>';
 
       const pays = state.payments.filter(p => p.kind === state.kind && groupOf(id).includes(p.building_id)).sort((x, y) => y.date.localeCompare(x.date) || y.id - x.id).map(p => `
-        <div class="flex items-center justify-between border rounded-xl px-3.5 py-2.5 text-xs gap-2 ${p.archived ? 'bg-slate-50 border-slate-200 opacity-70' : 'bg-emerald-50/50 border-emerald-200'}">
+        <div class="flex items-center justify-between border rounded-xl px-3.5 py-2.5 text-xs gap-2 ${p.archived ? 'bg-slate-50 border-slate-200 opacity-70' : 'bg-emerald-50 border-emerald-200'}">
           <div>
             <div class="font-bold text-emerald-800">${fmt(cents(p.amount))} • ${p.date}</div>
             <div class="text-slate-600">${esc(p.note) || 'Ödəniş'} • ${esc(p.by_name)}</div>
@@ -897,6 +937,7 @@
     function openProfile() {
       picked = [...state.me.buildings];
       show('Profil', `
+        <p class="font-bold">Görünüş</p>${themeBar()}
         <p class="text-xs text-slate-500">${KINDS.bina}:</p>
         <div id="pickBox" class="flex flex-wrap gap-1.5">${chips(picked, 'togglePick')}</div>
         ${bigBtn('Binaları yadda saxla', 'saveMyBuildings()')}
