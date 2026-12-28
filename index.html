@@ -74,6 +74,7 @@
     </header>
 
     <main class="max-w-5xl mx-auto px-4 pt-5 space-y-4">
+      <section id="kinds" class="grid grid-cols-2 gap-1 bg-slate-200/70 rounded-xl p-1 text-xs font-semibold"></section>
       <section id="stats" class="grid grid-cols-3 gap-3"></section>
       <section id="generalCard"></section>
       <section id="actions" class="flex flex-wrap gap-2"></section>
@@ -121,10 +122,10 @@
     const MONTHS = ['Yanvar','Fevral','Mart','Aprel','May','İyun','İyul','Avqust','Sentyabr','Oktyabr','Noyabr','Dekabr'];
 
     const state = {
-      me: null, users: [], keepers: null, groups: [], debts: [], payments: [], oldDebt: 0, calc: {}, specialLog: [],
+      me: null, users: [], keepers: null, groups: [], debts: [], payments: [], oldDebt: 0, calc: {}, kind: 'bina', meterKeepers: [], meterLog: [], oldPaid: 0,
       buildings: Array.from({ length: 12 }, (_, i) => ({ id: i + 1, label: String(i + 1) }))
     };
-    const KINDS = { bina: 'Bina borcu', xususi: 'Xüsusi sərfiyyat' };
+    const KINDS = { bina: 'Xüsusi sərfiyyat', sayqac: 'Azərişıqda olmayanlar' };
     let filter = 'all', together = false, combine = null, tab = 'login', regSelected = [], openBuilding = null;
 
     // ---------- köməkçilər ----------
@@ -184,30 +185,45 @@
 
     // Ödəniş əvvəlcə binanın (birləşibsə, qrupun) aylıq borclarını (ödəniş ayına qədər) bağlayır,
     // artığı ümumi köhnə borcdan silinir.
-    // birləşdirilmiş binalar (ortaq binası olan qruplar bir qrup olur)
-    function buildGroups() {
+    // bir adamın baxdığı binalar (növ üzrə)
+    function accounts(kind) {
+      if (kind === 'bina') return (state.keepers || state.users).filter(u => u.active !== false).map(u => u.buildings || []);
+      const by = {};
+      for (const k of state.meterKeepers) (by[k.user_id] ??= []).push(k.building_id);
+      return Object.values(by);
+    }
+    // 2 və daha çox binaya baxanın binaları bir hesabdır (ortaq binası olan qruplar bir qrup olur)
+    function buildGroups(kind) {
       let groups = [];
-      // 2 və daha çox binaya baxanın binaları avtomatik bir hesabdır
-      for (const u of state.keepers || state.users) {
-        if (u.active === false || !(u.buildings?.length > 1)) continue;
-        const hit = groups.filter(g => g.some(id => u.buildings.includes(id)));
-        groups = [...groups.filter(g => !hit.includes(g)), [...new Set([...hit.flat(), ...u.buildings])]];
+      for (const list of accounts(kind)) {
+        if (list.length < 2) continue;
+        const hit = groups.filter(g => g.some(id => list.includes(id)));
+        groups = [...groups.filter(g => !hit.includes(g)), [...new Set([...hit.flat(), ...list])]];
       }
       const order = state.buildings.map(b => b.id);
-      state.groups = groups.map(g => order.filter(id => g.includes(id)));
+      return groups.map(g => order.filter(id => g.includes(id)));
     }
     const groupOf = id => state.groups.find(g => g.includes(id)) || [id];
 
     function compute() {
-      buildGroups();
+      if (state.kind !== 'bina') computeKind('bina');
+      state.oldPaid = state.kind !== 'bina' ? totals(state.buildings.map(b => b.id)).surplus : null;
+      computeKind(state.kind);
+      state.oldPaid ??= totals(state.buildings.map(b => b.id)).surplus;
+    }
+
+    // Ödəniş əvvəlcə hesabın aylıq borclarını bağlayır. Xüsusi sərfiyyatda artıq pul ümumi köhnə borcdan silinir,
+    // sayğaclarda isə avans kimi qalıb sonrakı ayların borcunu bağlayır.
+    function computeKind(kind) {
+      state.groups = buildGroups(kind);
       state.calc = {};
       for (const b of state.buildings) {
         if (state.calc[b.id]) continue;
         const unit = groupOf(b.id);
-        const debts = state.debts.filter(d => unit.includes(d.building_id))
-          .sort((x, y) => x.month.localeCompare(y.month) || x.kind.localeCompare(y.kind) || x.building_id - y.building_id)
+        const debts = state.debts.filter(d => d.kind === kind && unit.includes(d.building_id))
+          .sort((x, y) => x.month.localeCompare(y.month) || x.building_id - y.building_id)
           .map(d => ({ ...d, total: cents(d.amount), left: cents(d.amount) }));
-        const pays = state.payments.filter(p => unit.includes(p.building_id) && !p.archived)
+        const pays = state.payments.filter(p => p.kind === kind && unit.includes(p.building_id) && !p.archived)
           .sort((x, y) => x.date.localeCompare(y.date) || x.id - y.id);
         const own = Object.fromEntries(unit.map(id => [id, { paid: 0, surplus: 0, count: 0 }]));
         for (const p of pays) {
@@ -215,7 +231,7 @@
           own[p.building_id].paid += money;
           own[p.building_id].count++;
           for (const d of debts) {
-            if (d.month > p.date.slice(0, 7)) break;
+            if (kind === 'bina' && d.month > p.date.slice(0, 7)) break;
             const used = Math.min(money, d.left);
             d.left -= used;
             money -= used;
@@ -228,8 +244,6 @@
             ...own[id], debts: mine,
             debt: mine.reduce((s, d) => s + d.total, 0),
             left: mine.reduce((s, d) => s + d.left, 0),
-            leftBina: mine.filter(d => d.kind === 'bina').reduce((s, d) => s + d.left, 0),
-            leftXususi: mine.filter(d => d.kind === 'xususi').reduce((s, d) => s + d.left, 0),
             overdue: mine.filter(d => d.due && d.due < today()).reduce((s, d) => s + d.left, 0)
           };
         }
@@ -237,14 +251,14 @@
     }
 
     function totals(ids) {
-      const t = { debt: 0, paid: 0, left: 0, leftBina: 0, leftXususi: 0, surplus: 0, overdue: 0 };
+      const t = { debt: 0, paid: 0, left: 0, surplus: 0, overdue: 0 };
       ids.forEach(id => Object.keys(t).forEach(k => t[k] += state.calc[id][k]));
       return t;
     }
 
     function general() {
       const start = cents(state.oldDebt);
-      const paid = totals(state.buildings.map(b => b.id)).surplus;
+      const paid = state.oldPaid;
       return { start, paid, left: Math.max(0, start - paid), extra: Math.max(0, paid - start) };
     }
 
@@ -258,12 +272,12 @@
         if (r.error) { if (!silent) alert('Xəta: ' + r.error.message); return false; }
         data = r.data;
       }
-      let special = { debts: [], history: [] };
+      let meter = { debts: [], payments: [], keepers: [], history: [] };
       if (data?.me) {
-        const r = await db.rpc('get_special_debts', { p_token: token() });
+        const r = await db.rpc('get_meter_data', { p_token: token() });
         // PGRST202: SQL hələ işə salınmayıb. Başqa xətada natamam rəqəm göstərmirik.
         if (r.error && r.error.code !== 'PGRST202') { if (!silent) alert('Xəta: ' + r.error.message); return false; }
-        if (r.data) special = r.data;
+        if (r.data) meter = r.data;
       }
       await loadNames();
       if (seq !== refreshSeq) return true; // daha yeni sorğu var
@@ -277,7 +291,7 @@
         return;
       }
       if (data.old_debt === undefined) { alert('Supabase-də yeniləmə SQL-i hələ işə salınmayıb.'); return; }
-      Object.assign(state, { me: data.me, users: data.users, debts: [...data.debts.map(d => ({ ...d, kind: 'bina' })), ...special.debts.map(d => ({ ...d, kind: 'xususi' }))], specialLog: special.history, payments: data.payments, oldDebt: data.old_debt, keepers: data.keepers ?? null });
+      Object.assign(state, { me: data.me, users: data.users, debts: [...data.debts.map(d => ({ ...d, kind: 'bina' })), ...meter.debts.map(d => ({ ...d, kind: 'sayqac' }))], payments: [...data.payments.map(p => ({ ...p, kind: 'bina' })), ...meter.payments.map(p => ({ ...p, kind: 'sayqac' }))], meterKeepers: meter.keepers, meterLog: meter.history, oldDebt: data.old_debt, keepers: data.keepers ?? null });
       compute();
       $('authScreen').classList.add('hidden');
       $('app').classList.remove('hidden');
@@ -362,9 +376,16 @@
       });
     }
 
-    // binaya kim baxır
-    const keepers = id => (state.keepers || state.users.filter(u => u.active !== false)).filter(u => u.buildings?.includes(id)).map(u => u.name);
+    // binaya kim baxır (seçilmiş növ üzrə)
+    const userName = k => state.users.find(u => u.id === k.user_id)?.name ?? k.user_name;
+    const keepers = id => state.kind === 'bina'
+      ? (state.keepers || state.users.filter(u => u.active !== false)).filter(u => u.buildings?.includes(id)).map(u => u.name)
+      : state.meterKeepers.filter(k => k.building_id === id).map(userName);
     const keeperLine = id => keepers(id).length ? `<div class="text-[11px] font-semibold text-indigo-700">Baxan: ${esc(keepers(id).join(', '))}</div>` : '';
+    const meterIds = userId => state.meterKeepers.filter(k => k.user_id === userId).map(k => k.building_id);
+    const myIds = () => state.kind === 'bina' ? state.me.buildings : meterIds(state.me.id);
+    const combineKey = () => COMBINE_KEY + state.me.id + (state.kind === 'bina' ? '' : '_sayqac');
+    function setKind(k) { state.kind = k; combine = null; render(); }
 
     // ortaq hesabın adı: "Ad: Bina 2 + Bina 3"
     const unitName = g => {
@@ -377,7 +398,7 @@
     function visibleIds() {
       const all = state.buildings.map(b => b.id);
       let ids = all;
-      if (filter === 'mine') ids = all.filter(id => state.me.buildings.includes(id));
+      if (filter === 'mine') ids = all.filter(id => myIds().includes(id));
       if (filter === 'combine') ids = all.filter(id => combine.includes(id));
       const full = new Set(ids.flatMap(groupOf));
       return all.filter(id => full.has(id));
@@ -386,12 +407,16 @@
     const units = ids => [...new Set(ids.map(groupOf).map(g => g.join(',')))].map(k => k.split(',').map(Number));
 
     function render() {
+      compute();
+      $('kinds').innerHTML = Object.entries(KINDS).map(([k, name]) =>
+        `<button type="button" onclick="setKind('${k}')" class="py-2 rounded-lg ${state.kind === k ? 'bg-white shadow-sm text-indigo-700' : 'text-slate-500'}">${name}</button>`).join('');
       if (!combine) {
         let saved = null;
-        try { saved = JSON.parse(localStorage.getItem(COMBINE_KEY + state.me.id)); } catch {}
-        combine = saved || [...state.me.buildings];
+        try { saved = JSON.parse(localStorage.getItem(combineKey())); } catch {}
+        combine = saved || [...myIds()];
       }
-      const me = state.me, ids = visibleIds(), t = totals(ids), g = general(), all = filter === 'all';
+      const me = state.me, ids = visibleIds(), t = totals(ids), all = filter === 'all';
+      const g = state.kind === 'bina' ? general() : { start: 0, left: 0, extra: 0 };
 
       $('authHeader').innerHTML = `
         <button onclick="openProfile()" class="text-right">
@@ -407,7 +432,7 @@
         stat('Ödənilən', t.paid, 'text-emerald-600') +
         stat('Qalıq Borc', all ? g.left + t.left : t.left, 'text-rose-600') +
         (t.overdue ? `<div class="col-span-3 text-xs font-semibold text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2">Vaxtı keçmiş borc: ${fmt(t.overdue)}</div>` : '') +
-        (!all && t.surplus ? `<div class="col-span-3 text-xs text-slate-600">Ödənişdən ${fmt(t.surplus)} ümumi köhnə borca gedib.</div>` : '');
+        (!all && t.surplus ? `<div class="col-span-3 text-xs text-slate-600">${state.kind === 'bina' ? `Ödənişdən ${fmt(t.surplus)} ümumi köhnə borca gedib.` : `Avans: ${fmt(t.surplus)}`}</div>` : '');
 
       $('generalCard').innerHTML = `
         <div class="bg-amber-50 border border-amber-200 rounded-2xl p-4 flex items-center justify-between gap-2">
@@ -418,6 +443,8 @@
           </div>
           ${isAdmin() ? btn('Dəyiş', 'openOldDebt()', 'bg-amber-500 text-white', 'pencil') : ''}
         </div>`;
+
+      $('generalCard').classList.toggle('hidden', state.kind !== 'bina');
 
       $('actions').innerHTML =
         btn('Ödəniş yaz', 'openPayment(null)', 'bg-emerald-600 text-white', 'plus-circle') +
@@ -446,10 +473,6 @@
       <div><div class="text-[10px] text-slate-400">Borc</div><div class="text-xs font-bold">${fmt(t.debt)}</div></div>
       <div><div class="text-[10px] text-slate-400">Ödənilən</div><div class="text-xs font-bold text-emerald-600">${fmt(t.paid)}</div></div>
       <div><div class="text-[10px] text-slate-400">Qalıq</div><div class="text-xs font-bold ${t.left ? 'text-rose-600' : 'text-slate-500'}">${fmt(t.left)}</div></div>
-      <div class="col-span-3 border-t border-slate-200 pt-1.5 text-left text-[11px] space-y-0.5">
-        <div class="flex justify-between"><span class="text-slate-500">${KINDS.bina}:</span><b>${fmt(t.leftBina)}</b></div>
-        <div class="flex justify-between"><span class="text-slate-500">${KINDS.xususi}:</span><b>${fmt(t.leftXususi)}</b></div>
-      </div>
     </div>`;
 
     function buildingCard(id) {
@@ -469,7 +492,7 @@
         </div>
         ${keeperLine(id)}
         ${numbers(c)}
-        ${c.surplus ? `<div class="text-[11px] font-semibold text-amber-800">Ümumi köhnə borca gedib: ${fmt(c.surplus)}</div>` : ''}
+        ${c.surplus ? `<div class="text-[11px] font-semibold text-amber-800">${state.kind === 'bina' ? 'Ümumi köhnə borca gedib' : 'Avans'}: ${fmt(c.surplus)}</div>` : ''}
       </div>`;
     }
 
@@ -494,7 +517,7 @@
     function toggleTogether() { together = !together; render(); }
     function toggleCombine(id) {
       combine = flip(combine, id);
-      localStorage.setItem(COMBINE_KEY + state.me.id, JSON.stringify(combine));
+      localStorage.setItem(combineKey(), JSON.stringify(combine));
       render();
     }
 
@@ -519,14 +542,14 @@
       const debts = [...c.debts].reverse().map(d => {
         const late = d.left && d.due && d.due < today();
         return `<div class="border rounded-xl px-3.5 py-2.5 text-xs ${late ? 'bg-rose-50 border-rose-300' : 'bg-slate-50 border-slate-200'}">
-          <div class="flex items-center justify-between gap-2"><span class="font-bold">${monthName(d.month)} • ${KINDS[d.kind]} — ${fmt(d.total)}</span>
+          <div class="flex items-center justify-between gap-2"><span class="font-bold">${monthName(d.month)} — ${fmt(d.total)}</span>
             ${isSuper() ? btn('Redaktə', `openDebt(${id}, '${d.kind}', '${d.month}')`, WHITE, 'pencil') : ''}</div>
           <div class="${late ? 'text-rose-700 font-semibold' : 'text-slate-500'}">Son tarix: ${d.due || '-'}${late ? ' (vaxtı keçib)' : ''}</div>
           <div class="font-semibold ${d.left ? 'text-rose-600' : 'text-emerald-600'}">${d.left ? `Qalıq: ${fmt(d.left)}` : 'Tam ödənilib'}</div>
         </div>`;
       }).join('') || '<p class="text-xs text-slate-400">Hələ borc yazılmayıb.</p>';
 
-      const pays = state.payments.filter(p => groupOf(id).includes(p.building_id)).reverse().map(p => `
+      const pays = state.payments.filter(p => p.kind === state.kind && groupOf(id).includes(p.building_id)).sort((x, y) => y.date.localeCompare(x.date) || y.id - x.id).map(p => `
         <div class="flex items-center justify-between border rounded-xl px-3.5 py-2.5 text-xs gap-2 ${p.archived ? 'bg-slate-50 border-slate-200 opacity-70' : 'bg-emerald-50/50 border-emerald-200'}">
           <div>
             <div class="font-bold text-emerald-800">${fmt(cents(p.amount))} • ${p.date}</div>
@@ -540,14 +563,14 @@
           </div>
         </div>`).join('') || '<p class="text-xs text-slate-400">Hələ ödəniş yoxdur.</p>';
 
-      const canPay = isAdmin() || state.me.buildings.includes(id);
+      const canPay = isAdmin() || myIds().includes(id);
       const group = groupOf(id);
       const head = group.length > 1
         ? `<p class="text-xs font-semibold text-indigo-900 bg-indigo-50 rounded-lg px-3 py-2">Birləşmiş hesab: ${group.map(x => esc(bName(x))).join(' + ')}</p>${numbers(totals(group))}`
         : numbers(c);
-      show(bName(id), `${keeperLine(id)}${head}
+      show(bName(id), `<p class="text-xs font-bold text-slate-500">${KINDS[state.kind]}</p>${keeperLine(id)}${head}
         ${isSuper() ? bigBtn('Borc yaz', `chooseDebt(${id})`) : ''}
-        ${c.surplus ? `<p class="text-xs font-semibold text-amber-800 bg-amber-50 rounded-lg px-3 py-2">Ödənişdən ${fmt(c.surplus)} ümumi köhnə borca gedib.</p>` : ''}
+        ${c.surplus ? `<p class="text-xs font-semibold text-amber-800 bg-amber-50 rounded-lg px-3 py-2">${state.kind === 'bina' ? `Ödənişdən ${fmt(c.surplus)} ümumi köhnə borca gedib.` : `Avans: ${fmt(c.surplus)}`}</p>` : ''}
         ${canPay ? bigBtn('Ödəniş və qəbz əlavə et', `openPayment(${id})`, 'bg-emerald-600') : ''}
         <h3 class="font-bold pt-2">Aylıq borclar</h3>${debts}
         <h3 class="font-bold pt-2">Ödənişlər</h3>${pays}`, 'building');
@@ -558,7 +581,7 @@
     let receiptData = '';
     function openPayment(buildingId, paymentId) {
       const p = paymentId ? state.payments.find(x => x.id === paymentId) : null;
-      const allowed = state.buildings.filter(b => isAdmin() || state.me.buildings.includes(b.id) || b.id === p?.building_id);
+      const allowed = state.buildings.filter(b => isAdmin() || myIds().includes(b.id) || b.id === p?.building_id);
       const selected = p?.building_id ?? (allowed.some(b => b.id === buildingId) ? buildingId : allowed[0]?.id);
       if (!allowed.length) { alert('Ödəniş yazmaq üçün əvvəlcə binanızı seçin.'); return openProfile(); }
       receiptData = '';
@@ -568,6 +591,7 @@
         return { id: mine.includes(selected) ? selected : mine[0], name: unitName(g) };
       });
       show(p ? 'Ödənişi redaktə et' : 'Ödəniş və qəbz', `
+        ${field('Nəyin ödənişi', `<select id="payKind" ${p ? 'disabled' : ''} onchange="setKind(this.value); openPayment(null)" class="${inputCls}">${Object.entries(KINDS).map(([k, name]) => `<option value="${k}" ${k === state.kind ? 'selected' : ''}>${name}</option>`).join('')}</select>`)}
         ${field('Kimin / hansı binanın ödənişi', `<select id="payBuilding" class="${inputCls}">${options.map(o => `<option value="${o.id}" ${o.id === selected ? 'selected' : ''}>${esc(o.name)}</option>`).join('')}</select>`)}
         ${field('Ödənilən məbləğ (AZN)', `<input id="payAmount" type="number" inputmode="decimal" step="0.01" min="0" value="${p ? p.amount : ''}" class="${inputCls}" />`)}
         ${field('Ödəniş tarixi', `<input id="payDate" type="date" value="${p ? p.date : today()}" class="${inputCls}" />`)}
@@ -616,20 +640,21 @@
       if (!(amount > 0) || !date) return alert('Məbləğ və tarixi yazın');
       once(async () => {
         const args = { p_building: Number($('payBuilding').value), p_amount: amount, p_date: date, p_note: $('payNote').value.trim(), p_image: receiptData || null };
-        const { ok } = await call(id ? 'update_payment' : 'add_payment', id ? { p_id: id, ...args } : args);
+        const { ok } = state.kind === 'sayqac' ? await call('save_meter_payment', { p_id: id, ...args })
+          : await call(id ? 'update_payment' : 'add_payment', id ? { p_id: id, ...args } : args);
         if (ok) await done();
       });
     }
 
     function deletePayment(id) {
       if (!confirm('Ödəniş silinsin?')) return;
-      once(async () => { if ((await call('delete_payment', { p_id: id })).ok) await refresh(); });
+      once(async () => { if ((await call(state.kind === 'sayqac' ? 'delete_meter_payment' : 'delete_payment', { p_id: id })).ok) await refresh(); });
     }
 
     let receiptUrl = '';
     function viewReceipt(id) {
       once(async () => {
-        const { ok, data } = await call('get_receipt', { p_id: id });
+        const { ok, data } = await call(state.kind === 'sayqac' ? 'get_meter_receipt' : 'get_receipt', { p_id: id });
         if (!ok || !data) return;
         const isPdf = data.startsWith('data:application/pdf');
         const blob = await (await fetch(data)).blob();
@@ -683,11 +708,12 @@
       show(`${bName(id)} — borc yaz`, `
         <p class="text-xs text-slate-500">Hansı borcu yazırsınız?</p>
         ${bigBtn(KINDS.bina, `openDebt(${id}, 'bina')`)}
-        ${bigBtn(KINDS.xususi, `openDebt(${id}, 'xususi')`, 'bg-amber-600')}
+        ${bigBtn(KINDS.sayqac, `openDebt(${id}, 'sayqac')`, 'bg-amber-600')}
         ${bigBtn('Geri', `showBuilding(${id})`, 'bg-slate-500')}`);
     }
 
     function openDebt(id, kind, month = today().slice(0, 7)) {
+      if (state.kind !== kind) setKind(kind);
       const rows = state.debts.filter(d => d.kind === kind && d.month === month);
       const own = rows.find(d => d.building_id === id);
       const due = kind === 'bina' ? rows[0]?.due : own?.due;
@@ -707,8 +733,8 @@
       if (!amount && !had) return alert('Məbləğ yazın');
       if (!amount && !confirm(`${bName(id)} üçün ${monthName(month)} ayının "${KINDS[kind]}" silinsin?`)) return;
       once(async () => {
-        if (kind === 'xususi') {
-          if ((await call('set_special_debt', { p_building: id, p_month: month, p_amount: amount, p_due })).ok) await done();
+        if (kind === 'sayqac') {
+          if ((await call('set_meter_debt', { p_building: id, p_month: month, p_amount: amount, p_due })).ok) await done();
           return;
         }
         // başqa binaların rəqəmləri köhnə qalmasın deyə əvvəlcə təzə məlumat alınır
@@ -737,11 +763,21 @@
 
     // ---------- profil ----------
     let picked = [];
+    let pickedMeter = [];
+    const meterBox = () => `<p class="text-xs text-slate-500">${KINDS.sayqac} (sayğaclar):</p>
+      <div id="meterBox" class="flex flex-wrap gap-1.5">${chips(pickedMeter, 'toggleMeter')}</div>`;
+    function toggleMeter(id) { pickedMeter = flip(pickedMeter, id); $('meterBox').innerHTML = chips(pickedMeter, 'toggleMeter'); }
+    async function saveMeter(userId, name) {
+      const same = [...meterIds(userId)].sort((a, b) => a - b).join() === [...pickedMeter].sort((a, b) => a - b).join();
+      return same || (await call('set_meter_buildings', { p_user: userId, p_name: name, p_buildings: pickedMeter })).ok;
+    }
     function openProfile() {
       picked = [...state.me.buildings];
+      pickedMeter = meterIds(state.me.id);
       show('Profil', `
-        <p class="text-xs text-slate-500">Binalarım:</p>
+        <p class="text-xs text-slate-500">${KINDS.bina}:</p>
         <div id="pickBox" class="flex flex-wrap gap-1.5">${chips(picked, 'togglePick')}</div>
+        ${meterBox()}
         ${bigBtn('Binaları yadda saxla', 'saveMyBuildings()')}
         <div class="border-t border-slate-200 pt-3 space-y-2">
           <p class="font-bold">Kodu dəyiş</p>
@@ -754,9 +790,11 @@
     function saveMyBuildings() {
       once(async () => {
         if (!(await call('set_my_buildings', { p_buildings: picked })).ok) return;
+        const ok = await saveMeter(state.me.id, state.me.name);
         combine = null;
         localStorage.removeItem(COMBINE_KEY + state.me.id);
-        await done();
+        localStorage.removeItem(COMBINE_KEY + state.me.id + '_sayqac');
+        if (ok) await done(); else await refresh();
       });
     }
     function changePin() {
@@ -775,7 +813,7 @@
       show(`İstifadəçilər (${state.users.length}/20)`, `
         ${state.users.map(u => `<div class="flex items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs">
           <div><div class="font-bold">${esc(u.name)}${u.active ? '' : ' <span class="text-rose-600">(bloklanıb)</span>'}</div>
-          <div class="text-slate-500">${roleName(u.role)} • Binalar: ${u.buildings.map(id => esc(label(id))).join(', ')}</div></div>
+          <div class="text-slate-500">${roleName(u.role)} • Binalar: ${u.buildings.map(id => esc(label(id))).join(', ')}${meterIds(u.id).length ? ` • Sayğaclar: ${meterIds(u.id).map(id => esc(label(id))).join(', ')}` : ''}</div></div>
           ${isSuper() || u.role === 'komendant' || u.id === state.me.id ? btn('Redaktə', `openUser('${u.id}')`, WHITE, 'pencil') : ''}
         </div>`).join('')}
         <div class="border-t border-slate-200 pt-3 space-y-2">
@@ -797,10 +835,12 @@
       const u = state.users.find(x => x.id === id);
       const other = u.id !== state.me.id && u.role !== 'super_admin';
       picked = [...u.buildings];
+      pickedMeter = meterIds(u.id);
       show('İstifadəçini redaktə et', `
         ${field('Ad, soyad', `<input id="uName" maxlength="40" value="${esc(u.name)}" class="${inputCls}" />`)}
-        <p class="text-xs text-slate-500">Binalar:</p>
+        <p class="text-xs text-slate-500">${KINDS.bina}:</p>
         <div id="pickBox" class="flex flex-wrap gap-1.5">${chips(picked, 'togglePick')}</div>
+        ${meterBox()}
         ${isSuper() && other ? field('Rol', `<select id="uRole" class="${inputCls}">${['komendant', 'admin'].map(r => `<option value="${r}" ${u.role === r ? 'selected' : ''}>${roleName(r)}</option>`).join('')}</select>`) : ''}
         ${field('Yeni kod (dəyişmirsinizsə boş saxlayın)', `<input id="uPin" inputmode="numeric" maxlength="4" class="${inputCls}" />`)}
         ${other ? `<label class="flex items-center gap-2"><input id="uActive" type="checkbox" class="w-4 h-4" ${u.active ? 'checked' : ''} /> Aktiv (girişə icazə var)</label>` : ''}
@@ -813,12 +853,17 @@
           p_id: id, p_name: $('uName').value, p_buildings: picked,
           p_role: $('uRole')?.value ?? null, p_pin: $('uPin').value.trim(), p_active: $('uActive')?.checked ?? null
         });
-        if (ok) { await refresh(); openUsers(); }
+        if (!ok) return;
+        const saved = await saveMeter(id, $('uName').value.trim());
+        await refresh();
+        if (saved) openUsers();
       });
     }
     function deleteUser(id) {
       if (!confirm('İstifadəçi silinsin?')) return;
-      once(async () => { if ((await call('delete_user', { p_id: id })).ok) { await refresh(); openUsers(); } });
+      once(async () => { pickedMeter = [];
+        if (meterIds(id).length && !(await saveMeter(id, state.users.find(u => u.id === id).name))) return;
+        if ((await call('delete_user', { p_id: id })).ok) { await refresh(); openUsers(); } });
     }
 
     // ---------- bina adları ----------
@@ -843,7 +888,7 @@
       once(async () => {
         const { ok, data } = await call('get_history');
         if (!ok) return;
-        const all = [...data, ...state.specialLog].sort((a, b) => new Date(b.at) - new Date(a.at)).slice(0, 500);
+        const all = [...data, ...state.meterLog].sort((a, b) => new Date(b.at) - new Date(a.at)).slice(0, 500);
         show('Tarixçə (son 500)', all.map(x => `<div class="border border-slate-200 rounded-xl px-3 py-2 text-xs">
           <div class="flex justify-between gap-2"><b>${esc(x.action)}</b><span class="text-slate-400 shrink-0">${new Date(x.at).toLocaleString('az-AZ')}</span></div>
           <div class="text-slate-600 break-words">${esc(x.user_name)}${x.detail ? ' — ' + esc(x.detail) : ''}</div></div>`).join('') || '<p class="text-xs text-slate-400">Hələ boşdur.</p>');
@@ -863,17 +908,17 @@
 
     function exportExcel() {
       if (!window.XLSX) return alert('Excel kitabxanası yüklənmədi. İnterneti yoxlayın.');
-      const m = $('repMonth').value, ids = visibleIds(), g = general();
+      const m = $('repMonth').value, ids = visibleIds(), bina = state.kind === 'bina', g = bina ? general() : null;
       const azn = c => c / 100;
-      const monthPays = state.payments.filter(p => !p.archived && ids.includes(p.building_id) && p.date.startsWith(m));
-      const summary = [['Bina', `${monthName(m)} borcu`, `${monthName(m)} ödənişi`, 'Cəmi aylıq borc', 'Cəmi ödənilən', 'Qalıq (bu gün)', 'Ümumi köhnə borca gedən', 'Qalıq: Bina borcu', 'Qalıq: Xüsusi sərfiyyat'],
+      const monthPays = state.payments.filter(p => p.kind === state.kind && !p.archived && ids.includes(p.building_id) && p.date.startsWith(m));
+      const summary = [['Bina', `${monthName(m)} borcu`, `${monthName(m)} ödənişi`, 'Cəmi aylıq borc', 'Cəmi ödənilən', 'Qalıq (bu gün)', bina ? 'Ümumi köhnə borca gedən' : 'Avans'],
         ...ids.map(id => {
           const c = state.calc[id];
           return [bName(id), azn(c.debts.filter(d => d.month === m).reduce((s, d) => s + d.total, 0)),
             azn(monthPays.filter(p => p.building_id === id).reduce((s, p) => s + cents(p.amount), 0)),
-            azn(c.debt), azn(c.paid), azn(c.left), azn(c.surplus), azn(c.leftBina), azn(c.leftXususi)];
+            azn(c.debt), azn(c.paid), azn(c.left), azn(c.surplus)];
         }),
-        [], ['Ümumi köhnə borc', azn(g.start)], ['Ümumi köhnə borcun qalığı', azn(g.left)]];
+        ...(bina ? [[], ['Ümumi köhnə borc', azn(g.start)], ['Ümumi köhnə borcun qalığı', azn(g.left)]] : [])];
       const list = [['Tarix', 'Bina', 'Məbləğ', 'Qeyd', 'Yazan'], ...monthPays.map(p => [p.date, unitName(groupOf(p.building_id)), Number(p.amount), p.note || '', p.by_name || ''])];
       const book = XLSX.utils.book_new();
       for (const [name, rows] of [['Xülasə', summary], ['Ödənişlər', list]]) {
@@ -881,15 +926,16 @@
         sheet['!cols'] = rows[0].map(() => ({ wch: 22 }));
         XLSX.utils.book_append_sheet(book, sheet, name);
       }
-      XLSX.writeFile(book, `12-bina-hesabat-${m}.xlsx`);
+      XLSX.writeFile(book, `12-bina-${bina ? 'xususi-serfiyyat' : 'saygaclar'}-${m}.xlsx`);
     }
 
     function shareWhatsApp() {
       const ids = visibleIds(), t = totals(ids), g = general();
-      const lines = [`Elektrik borcu (${today()})`, '',
-        ...units(ids).map(u => { const x = totals(u); return `${u.map(bName).join(' + ')}: ${fmt(x.left)}${x.overdue ? ' (vaxtı keçib)' : ''}\n  ${KINDS.bina}: ${fmt(x.leftBina)}, ${KINDS.xususi}: ${fmt(x.leftXususi)}`; }),
-        '', `Aylıq borcların qalığı: ${fmt(t.left)}`, `Ümumi köhnə borcun qalığı: ${fmt(g.left)}`];
-      if (filter === 'all') lines.push(`CƏMİ: ${fmt(t.left + g.left)}`);
+      const bina = state.kind === 'bina';
+      const lines = [`${KINDS[state.kind]} borcu (${today()})`, '',
+        ...units(ids).map(u => { const x = totals(u); return `${u.map(bName).join(' + ')}: ${fmt(x.left)}${x.overdue ? ' (vaxtı keçib)' : ''}`; }),
+        '', `Aylıq borcların qalığı: ${fmt(t.left)}`, ...(bina ? [`Ümumi köhnə borcun qalığı: ${fmt(g.left)}`] : [])];
+      if (bina && filter === 'all') lines.push(`CƏMİ: ${fmt(t.left + g.left)}`);
       window.open('https://wa.me/?text=' + encodeURIComponent(lines.join('\n')), '_blank', 'noopener');
     }
 
