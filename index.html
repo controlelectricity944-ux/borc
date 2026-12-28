@@ -2,8 +2,8 @@
 <html lang="az">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#0f172a" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0c0c0e" />
   <title>12 Bina — Elektrik Borc Nəzarəti</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg" />
   <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png" />
@@ -16,232 +16,92 @@
   <script src="https://unpkg.com/lucide@latest"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Serif+Display:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script>
+    // Bütün rənglər tünd "obsidian + şampan qızılı" palitrasına çevrilir
+    const p = (a) => Object.fromEntries([50,100,200,300,400,500,600,700,800,900].map((k,i) => [k, a.split(' ')[i]]));
+    const gold = p('#211d15 #2a241839 #4a402b #6b5b3b #a8936a #c2a976 #d6bd8a #e4d0a4 #eedfbc #f5ebd3'.replace('#2a241839','#2a2418'));
+    const sage = p('#141d18 #1a2a21 #2b4636 #3f674f #6fa487 #7fb596 #8fc4a5 #a3d1b6 #bce0ca #d8efe1');
+    const coral = p('#221516 #2f1a1c #57302f #82433f #c96f66 #d9827a #e5958c #efaaa2 #f4c2bc #fadcd8');
+    tailwind.config = { theme: { extend: { colors: {
+      slate: p('#1c1c20 #212126 #2e2e34 #3d3d44 #97938b #aca79d #c2bdb2 #d8d3c8 #e9e4d9 #f4efe4'),
+      indigo: gold, emerald: sage, green: sage, rose: coral, amber: gold
+    } } } };
+  </script>
   <style>
-    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
-    /* 16px: iPhone xanaya basanda ekranı böyütməsin */
-    /* !important: Tailwind bu ölçünü əzməsin */
-    input, select, textarea { font-size: 16px !important; }
+    :root { color-scheme: dark; --bg:#0c0c0e; --card:#151518; --line:#2c2b2f; --ivory:#f4efe4; --gold:#d6bd8a; }
+    html { background: var(--bg); -webkit-text-size-adjust: 100%; }
+    body { font-family: Inter, system-ui, sans-serif; background: var(--bg) !important; color: var(--ivory) !important; line-height: 1.5; -webkit-tap-highlight-color: transparent; font-variant-numeric: tabular-nums lining-nums; }
     html, body { overscroll-behavior-y: contain; touch-action: manipulation; }
+    h1,h2,h3,.serif { font-family: "Noto Serif Display", Georgia, serif; font-weight: 500 !important; }
+
+    /* telefonda oxunaqlı ölçülər */
+    .text-\[10px\] { font-size: 12px !important; }
+    .text-\[11px\] { font-size: 13px !important; }
+    .text-xs { font-size: 14px !important; line-height: 1.5 !important; }
+    input, select, textarea { font-size: 16px !important; min-height: 48px; background: #0f0f12 !important; color: var(--ivory) !important; border: 1px solid #3d3d44 !important; border-radius: 10px !important; }
+    input[type=checkbox] { min-height: 0; accent-color: var(--gold); }
+    input[type=file] { padding: 9px; }
+    ::placeholder { color: #8d8981; }
+    :focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+    .bg-white:not(canvas), .bg-white\/90 { background-color: var(--card) !important; }
+    .shadow-sm, .shadow, .shadow-xl, .shadow-2xl { box-shadow: none !important; }
+    .rounded-3xl { border-radius: 20px !important; }
+    .rounded-2xl { border-radius: 14px !important; }
+    #authScreen > div, #modal > div, #receiptModal > div { border: 1px solid var(--line); }
+    #modal, #receiptModal { background: rgba(0,0,0,.76) !important; }
+    header { padding-top: env(safe-area-inset-top); background: rgba(12,12,14,.86) !important; border-color: var(--line) !important; }
+
+    /* düymələr */
+    button { min-height: 44px; transition: transform .12s, background-color .2s, color .2s; }
+    button:active, [onclick^="showBuilding"]:active { transform: scale(.975); }
+    .bg-indigo-600, .bg-emerald-600, .bg-green-600 { background: var(--gold) !important; color: #17130a !important; }
+    .bg-slate-900, #pullInfo { background: var(--ivory) !important; color: #141416 !important; }
+    .bg-slate-500 { background: transparent !important; border: 1px solid #45444a; color: var(--ivory) !important; }
+    .bg-rose-600 { background: #8f3f3a !important; color: #fff !important; }
+
+    /* süzgəclər: bir sətirdə, barmaqla sürüşdürülür */
+    #filters, #actions { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: -16px; padding-inline: 16px; }
+    #filters > *, #actions > * { flex: none; border-radius: 99px; padding-inline: 16px; }
+    #kinds { background: var(--card); border: 1px solid var(--line); }
+    #kinds button { line-height: 1.3; padding-inline: 6px; }
+    #kinds .bg-white { background: #2a2418 !important; color: var(--gold) !important; }
+
+    #stats { display: block; }
+    .hero { padding: 14px 0 6px; }
+    .hero .sum { font-size: clamp(44px, 14vw, 64px); line-height: 1.15; color: var(--ivory); }
+    .hero dl { margin-top: 16px; border-top: 1px solid var(--line); }
+    .hero dl div { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 14px; color: #aca79d; }
+    .hero dd { color: var(--ivory); font-weight: 600; white-space: nowrap; }
+    .num { min-width: 52px; height: 52px; padding: 0 8px; border: 1px solid #6b5b3b; border-radius: 10px; display: grid; place-items: center; color: var(--gold); font-size: 24px; }
+
+    @media (max-width: 639px) {
+      body { padding-bottom: calc(100px + env(safe-area-inset-bottom)) !important; }
+      #actions > :first-child { position: fixed; z-index: 40; left: 16px; right: 16px; bottom: calc(14px + env(safe-area-inset-bottom)); min-height: 54px; font-size: 16px !important; border-radius: 14px; box-shadow: 0 8px 30px #000b; }
+    }
+    #app { animation: in .45s ease-out; }
+    #modal > div { animation: up .28s cubic-bezier(.2,.8,.2,1); }
+    @keyframes in { from { opacity: 0 } }
+    @keyframes up { from { transform: translateY(40px); opacity: 0 } }
+    #splash { position: fixed; inset: 0; display: grid; place-content: center; text-align: center; color: var(--gold); font-size: 30px; }
+    #splash small { display: block; font: 14px Inter, sans-serif; color: #97938b; animation: pulse 1.2s infinite alternate; }
+    @keyframes pulse { to { opacity: .3 } }
+    body:has(#app:not(.hidden)) #splash, body:has(#authScreen:not(.hidden)) #splash { display: none; }
+    @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
   </style>
-
-  <style id="luxury-dashboard-redesign">
-    @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap');
-    :root { --lux-ink:#172335; --lux-navy:#101d30; --lux-navy2:#1d3049; --lux-gold:#c9a96e; --lux-muted:#7d8998; --lux-line:#e7ebf0; }
-    * { -webkit-tap-highlight-color:transparent; }
-    body { font-family:'DM Sans',sans-serif !important; color:var(--lux-ink)!important; background:#f3f5f8!important; }
-    #app header { background:rgba(13,25,42,.97)!important; border:0!important; box-shadow:0 5px 24px rgba(13,25,42,.16); }
-    #app header > div { max-width:1180px!important; padding-top:15px!important; padding-bottom:15px!important; }
-    #app header img { width:42px!important;height:42px!important;border-radius:14px!important; border:1px solid rgba(201,169,110,.45); }
-    #app header h1 { color:#fff!important;font-family:Manrope,sans-serif;font-weight:800!important;letter-spacing:-.04em; }
-    #app header p { color:#aab6c5!important;letter-spacing:.025em; }
-    #authHeader button:first-child div:first-child { color:#fff!important;font-size:12px!important; }
-    #authHeader button:first-child div:last-child { color:#d9bd89!important; }
-    #authHeader button:last-child { color:#e8edf4!important;background:rgba(255,255,255,.09)!important;border:1px solid rgba(255,255,255,.13);border-radius:12px; }
-    #premiumHero { max-width:1180px!important;padding-top:28px!important; }
-    .lux-hero { min-height:250px;position:relative;overflow:hidden;display:flex;align-items:center;justify-content:space-between;gap:20px;padding:34px 42px;border-radius:25px;background:linear-gradient(112deg,#101d30 0%,#172a42 55%,#233b57 100%);box-shadow:0 18px 45px rgba(18,34,54,.18);isolation:isolate; }
-    .lux-hero:before { content:"";position:absolute;inset:0;z-index:-1;opacity:.17;background-image:linear-gradient(rgba(255,255,255,.09) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.09) 1px,transparent 1px);background-size:34px 34px;mask-image:linear-gradient(90deg,#000,transparent 85%); }
-    .lux-hero:after { content:"";position:absolute;width:430px;height:430px;border-radius:50%;right:10%;top:-300px;border:1px solid rgba(220,190,137,.24);box-shadow:0 0 0 35px rgba(220,190,137,.035),0 0 0 75px rgba(220,190,137,.025);z-index:-1; }
-    .lux-hero-copy { position:relative;z-index:2;max-width:570px; }
-    .lux-eyebrow,.lux-kicker { font-size:9px;font-weight:800;letter-spacing:.19em;color:#d5b77f; }
-    .lux-live-dot { display:inline-block;width:7px;height:7px;margin:0 8px 1px 0;border-radius:50%;background:#7dd6ae;box-shadow:0 0 0 4px rgba(125,214,174,.12); }
-    .lux-hero h2 { margin:15px 0 10px;color:#fff;font:800 clamp(30px,4vw,43px)/1.1 Manrope,sans-serif;letter-spacing:-.06em; }
-    .lux-hero h2 em { color:#d8bd8d;font-style:normal; }
-    .lux-hero-copy>p { margin:0;color:#bdc8d5;font-size:13px; }
-    .lux-hero-meta { display:flex;flex-wrap:wrap;gap:18px;margin-top:25px;color:#d7e0e9;font-size:10px;font-weight:600; }
-    .lux-hero-meta span { display:flex;align-items:center;gap:7px; }
-    .lux-hero-meta svg { width:14px;height:14px;color:#d8bd8d; }
-    .lux-hero-art { position:relative;width:260px;height:205px;flex:0 0 260px;display:grid;place-items:center; }
-    .lux-orbit { position:absolute;border:1px solid rgba(219,190,140,.22);border-radius:50%;transform:rotate(-24deg); }
-    .lux-orbit-one { width:225px;height:145px; }
-    .lux-orbit-two { width:175px;height:205px;transform:rotate(38deg);border-color:rgba(219,190,140,.13); }
-    .lux-building-mark { width:116px;height:116px;border-radius:32px;display:flex;flex-direction:column;align-items:center;justify-content:center;background:linear-gradient(145deg,rgba(255,255,255,.17),rgba(255,255,255,.055));border:1px solid rgba(230,205,163,.38);box-shadow:inset 0 1px rgba(255,255,255,.2),0 15px 40px rgba(0,0,0,.2);backdrop-filter:blur(10px);color:#fff; }
-    .lux-building-mark svg { width:22px;height:22px;color:#dfc18c;margin-bottom:3px; }
-    .lux-building-mark b { font:800 34px/1 Manrope;letter-spacing:-.08em; }
-    .lux-building-mark small { font-size:8px;letter-spacing:.3em;color:#d8bd8d;margin-top:4px; }
-    .lux-float { position:absolute;display:flex;align-items:center;gap:6px;padding:8px 11px;border:1px solid rgba(255,255,255,.15);border-radius:10px;background:rgba(11,23,39,.72);color:#e6edf5;font-size:8px;font-weight:800;letter-spacing:.12em;box-shadow:0 8px 20px rgba(0,0,0,.18); }
-    .lux-float svg { width:12px;height:12px;color:#d8bd8d; }
-    .lux-float-top { top:18px;right:0; }.lux-float-bottom { bottom:15px;left:0; }
-    #app main { max-width:1180px!important;padding-top:28px!important;padding-bottom:55px!important;gap:22px!important; }
-    .lux-section-heading { display:flex;align-items:end;justify-content:space-between;gap:12px;margin:2px 1px -8px; }
-    .lux-section-heading h2 { margin:5px 0 0;font:800 21px/1.2 Manrope,sans-serif;letter-spacing:-.045em;color:#1b293b; }
-    .lux-section-heading p { margin:5px 0 0;font-size:11px;color:#8b96a4; }
-    .lux-heading-note { display:flex;align-items:center;gap:6px;color:#8b96a4;font-size:10px;font-weight:600; }
-    .lux-heading-note svg { width:13px;height:13px;color:#c5a36a; }
-    .lux-building-icon { width:37px;height:37px;display:grid;place-items:center;border-radius:12px;background:#e9edf2;color:#31445e; }
-    .lux-building-icon svg { width:18px;height:18px; }
-    #kinds { padding:5px!important;border-radius:14px!important;background:#e7ebf0!important;border:1px solid #e1e6ec; }
-    #kinds button { padding:11px 12px!important;border-radius:10px!important;font-size:11px!important;font-weight:700; }
-    #kinds button.bg-white { color:#243750!important;box-shadow:0 3px 10px rgba(25,40,60,.09)!important; }
-    #stats { gap:13px!important; }
-    #stats>div:not(.col-span-2) { min-height:104px;position:relative;overflow:hidden;padding:18px 19px!important;border:1px solid #e6eaf0!important;border-radius:17px!important;background:#fff!important;box-shadow:0 5px 18px rgba(22,39,60,.045)!important; }
-    #stats>div:not(.col-span-2):before { content:"";position:absolute;right:-22px;top:-28px;width:95px;height:95px;border-radius:50%;background:rgba(201,169,110,.09); }
-    #stats>div:not(.col-span-2)>div:first-child { position:relative;z-index:1;font-size:10px!important;font-weight:800!important;letter-spacing:.11em;text-transform:uppercase;color:#8994a2!important; }
-    #stats>div:not(.col-span-2)>div:last-child { position:relative;z-index:1;margin-top:9px;font:800 clamp(22px,3vw,29px)/1 Manrope,sans-serif!important;letter-spacing:-.06em; }
-    #stats>.col-span-2 { padding:10px 13px!important;border-radius:12px;background:#e9edf2; }
-    #actions { gap:9px!important; }
-    #actions button,#filters button { min-height:39px;padding:10px 14px!important;border-radius:11px!important;font-size:11px!important;font-weight:700!important;transition:transform .2s,box-shadow .2s; }
-    #actions button:first-child { background:linear-gradient(135deg,#1c795e,#249879)!important;box-shadow:0 6px 15px rgba(36,152,121,.16); }
-    #actions button:not(:first-child),#filters button.bg-white { background:#fff!important;color:#40516a!important;border:1px solid #e2e7ed!important; }
-    #actions button:hover,#filters button:hover { transform:translateY(-2px);box-shadow:0 7px 16px rgba(22,39,60,.1); }
-    #filters { gap:7px!important; }
-    #filters button.bg-indigo-600 { background:#1a2b42!important;box-shadow:0 5px 12px rgba(26,43,66,.17); }
-    #combinePanel { border:1px solid #e5d6b8!important;background:#fbf7ef!important;border-radius:16px!important;padding:16px!important; }
-    #buildingsGrid { gap:14px!important; }
-    #buildingsGrid>div { padding:18px!important;border-radius:17px!important;box-shadow:0 5px 18px rgba(22,39,60,.045)!important;transition:transform .2s,box-shadow .2s,border-color .2s; }
-    #buildingsGrid>div[onclick]:hover { transform:translateY(-3px);box-shadow:0 13px 26px rgba(22,39,60,.10)!important;border-color:#d4bd91!important; }
-    #buildingsGrid h3 { font:800 14px Manrope,sans-serif!important;letter-spacing:-.025em; }
-    #buildingsGrid img { border-radius:12px!important; }
-    #buildingsGrid .bg-slate-50 { background:#f5f7f9!important;border:1px solid #edf0f3; }
-    #buildingsGrid .grid.grid-cols-3 { padding:11px!important;border-radius:12px!important; }
-    #modal { background:rgba(9,19,32,.7)!important;backdrop-filter:blur(9px); }
-    #modal>div { border:1px solid rgba(255,255,255,.7);border-radius:22px!important;box-shadow:0 28px 90px rgba(0,0,0,.28)!important; }
-    #modalTitle { font:800 17px Manrope,sans-serif!important;letter-spacing:-.04em; }
-    #modalBody input,#modalBody select,#modalBody textarea { border-radius:11px!important;border-color:#dce3eb!important; }
-    #receiptModal>div { border-radius:20px!important; }
-    #authScreen { position:relative;overflow:hidden;background:radial-gradient(circle at 18% 15%,rgba(201,169,110,.19),transparent 27rem),linear-gradient(135deg,#0c1727,#1d3049)!important; }
-    #authScreen>div { max-width:420px!important;padding:28px!important;border-radius:23px!important;border:1px solid rgba(201,169,110,.3);box-shadow:0 25px 80px rgba(0,0,0,.3)!important; }
-    #authScreen h1 { font:800 19px Manrope,sans-serif!important;letter-spacing:-.04em; }
-    #authScreen input { min-height:47px;border-radius:11px!important;background:#f8fafc!important; }
-    #authSubmit { min-height:47px;border-radius:11px!important;background:linear-gradient(135deg,#17283f,#304966)!important; }
-    @media(max-width:640px) {
-      #premiumHero { padding-top:15px!important; }
-      .lux-hero { min-height:205px;padding:25px 22px;border-radius:19px; }
-      .lux-hero h2 { font-size:29px; }
-      .lux-hero-art { width:105px;height:140px;flex:0 0 105px;transform:scale(.72);transform-origin:center right;margin-left:-15px; }
-      .lux-hero-meta { gap:10px;margin-top:17px;font-size:9px; }
-      .lux-float { display:none; }
-      #app main { padding-top:22px!important;gap:18px!important; }
-      .lux-section-heading h2 { font-size:18px; }
-      #stats>div:not(.col-span-2) { min-height:91px;padding:14px!important; }
-    }
-    @media(max-width:390px) { .lux-hero { padding:21px 16px; }.lux-hero-art { margin-left:-30px;transform:scale(.58); } }
-    @media(prefers-reduced-motion:reduce) { *,*::before,*::after { transition:none!important;scroll-behavior:auto!important; } }
-  </style>
-
-
-  <style id="accessible-theme-and-mobile-polish">
-    :root {
-      --ui-bg:#f3f5f8; --ui-surface:#ffffff; --ui-surface-2:#f7f9fb;
-      --ui-text:#1b293b; --ui-muted:#68778a; --ui-line:#e1e7ee;
-      --ui-soft:#edf1f5; --ui-shadow:0 7px 22px rgba(22,39,60,.055);
-      --ui-modal:#ffffff; --ui-input:#ffffff; --ui-accent:#243b58;
-    }
-    html[data-theme="dark"] {
-      --ui-bg:#0d1521; --ui-surface:#152131; --ui-surface-2:#1b2a3c;
-      --ui-text:#edf2f8; --ui-muted:#a9b6c6; --ui-line:#2a3a4e;
-      --ui-soft:#202f42; --ui-shadow:0 8px 24px rgba(0,0,0,.20);
-      --ui-modal:#172536; --ui-input:#101d2c; --ui-accent:#d6b77e;
-    }
-    html[data-theme="light"] body { background:var(--ui-bg)!important;color:var(--ui-text)!important; }
-    html[data-theme="dark"] body { background:var(--ui-bg)!important;color:var(--ui-text)!important; }
-    body { background:var(--ui-bg)!important;color:var(--ui-text)!important; }
-    #app main { color:var(--ui-text)!important; }
-    .lux-section-heading h2, #buildingsGrid h3 { color:var(--ui-text)!important; }
-    .lux-section-heading p,.lux-heading-note { color:var(--ui-muted)!important; }
-    #stats>div:not(.col-span-2) { background:var(--ui-surface)!important;border-color:var(--ui-line)!important;box-shadow:var(--ui-shadow)!important; }
-    #stats>div:not(.col-span-2)>div:first-child { color:var(--ui-muted)!important; }
-    #stats>.col-span-2 { background:var(--ui-soft)!important;color:var(--ui-muted)!important; }
-    #stats>.col-span-2 b { color:var(--ui-text)!important; }
-    #kinds { background:var(--ui-soft)!important;border-color:var(--ui-line)!important; }
-    #kinds button { color:var(--ui-muted)!important; }
-    #kinds button.bg-white { background:var(--ui-surface)!important;color:var(--ui-text)!important; }
-    #actions button:not(:first-child),#filters button.bg-white {
-      background:var(--ui-surface)!important;color:var(--ui-text)!important;border-color:var(--ui-line)!important;
-    }
-    #buildingsGrid>div { background:var(--ui-surface)!important;border-color:var(--ui-line)!important;color:var(--ui-text)!important;box-shadow:var(--ui-shadow)!important; }
-    #buildingsGrid .bg-slate-50 { background:var(--ui-surface-2)!important;border-color:var(--ui-line)!important; }
-    #buildingsGrid .text-slate-500,#buildingsGrid .text-slate-400 { color:var(--ui-muted)!important; }
-    #combinePanel { background:var(--ui-surface-2)!important;border-color:var(--ui-line)!important; }
-    #combinePanel p { color:var(--ui-text)!important; }
-    #modal>div { background:var(--ui-modal)!important;border-color:var(--ui-line)!important;color:var(--ui-text)!important; }
-    #modal>div>div:first-child { background:var(--ui-modal)!important;border-color:var(--ui-line)!important; }
-    #modalTitle { color:var(--ui-text)!important; }
-    #modalBody { color:var(--ui-text)!important; }
-    #modalBody input,#modalBody select,#modalBody textarea {
-      color:var(--ui-text)!important;background:var(--ui-input)!important;border-color:var(--ui-line)!important;
-    }
-    #modalBody label,#modalBody .text-slate-600,#modalBody .text-slate-700 { color:var(--ui-text)!important; }
-    #modalBody .text-slate-400,#modalBody .text-slate-500 { color:var(--ui-muted)!important; }
-    #receiptModal>div { background:var(--ui-modal)!important;color:var(--ui-text)!important; }
-    #receiptModal .text-slate-700 { color:var(--ui-text)!important; }
-    #receiptImgBox { background:var(--ui-surface-2)!important;border-color:var(--ui-line)!important; }
-    .lux-theme-toggle {
-      width:38px;height:38px;flex:0 0 38px;display:grid;place-items:center;
-      border-radius:12px;border:1px solid rgba(255,255,255,.20);
-      background:rgba(255,255,255,.10);color:#f4dfb6;font-size:19px;font-weight:700;
-      cursor:pointer;transition:background .2s,transform .2s;
-    }
-    .lux-theme-toggle:hover { background:rgba(255,255,255,.19);transform:translateY(-1px); }
-    html[data-theme="dark"] #app header { background:rgba(8,16,27,.97)!important; }
-    html[data-theme="dark"] .lux-section-heading h2 { color:#edf2f8!important; }
-    html[data-theme="dark"] .lux-building-icon { background:#24354a;color:#e0c38f; }
-    html[data-theme="dark"] #actions button:not(:first-child) { background:var(--ui-surface)!important;color:var(--ui-text)!important;border-color:var(--ui-line)!important; }
-    html[data-theme="dark"] #buildingsGrid .text-slate-700,
-    html[data-theme="dark"] #buildingsGrid .text-slate-800 { color:var(--ui-text)!important; }
-    html[data-theme="dark"] #modal .border-slate-100,
-    html[data-theme="dark"] #modal .border-slate-200 { border-color:var(--ui-line)!important; }
-    html[data-theme="dark"] #modal .bg-slate-50,
-    html[data-theme="dark"] #modal .bg-slate-100 { background:var(--ui-surface-2)!important; }
-    html[data-theme="dark"] #modal .text-slate-900,
-    html[data-theme="dark"] #modal .text-slate-800 { color:var(--ui-text)!important; }
-    html[data-theme="dark"] #authScreen { background:radial-gradient(circle at 18% 15%,rgba(201,169,110,.14),transparent 27rem),linear-gradient(135deg,#070e18,#15263a)!important; }
-
-    /* Mobile readability: larger labels, values, buttons and comfortable tap targets. */
-    @media(max-width:640px) {
-      body { font-size:16px!important; }
-      #app header h1 { font-size:16px!important; }
-      #app header p { font-size:12px!important; }
-      #authHeader button:first-child div:first-child { font-size:13px!important; }
-      #authHeader button:first-child div:last-child { font-size:11px!important; }
-      .lux-hero-copy>p { font-size:14px!important;line-height:1.5; }
-      .lux-eyebrow,.lux-kicker { font-size:10px!important;letter-spacing:.13em; }
-      .lux-hero-meta { font-size:11px!important;line-height:1.4; }
-      .lux-section-heading h2 { font-size:20px!important; }
-      .lux-section-heading p { font-size:13px!important;line-height:1.45; }
-      .lux-heading-note { font-size:11px!important; }
-      #kinds button { font-size:13px!important;min-height:44px; }
-      #stats>div:not(.col-span-2) { min-height:100px!important;padding:15px!important; }
-      #stats>div:not(.col-span-2)>div:first-child { font-size:12px!important;letter-spacing:.045em;line-height:1.35; }
-      #stats>div:not(.col-span-2)>div:last-child { font-size:25px!important; }
-      #stats>.col-span-2 { font-size:13px!important;line-height:1.6; }
-      #actions button,#filters button { min-height:44px!important;padding:11px 14px!important;font-size:13px!important; }
-      #buildingsGrid h3 { font-size:16px!important; }
-      #buildingsGrid { font-size:14px!important; }
-      #buildingsGrid .text-xs { font-size:13px!important; }
-      #buildingsGrid .text-\[10px\],#buildingsGrid .text-\[11px\] { font-size:12px!important; }
-      #combinePanel p { font-size:13px!important; }
-      #modalTitle { font-size:19px!important; }
-      #modalBody { font-size:15px!important;line-height:1.55; }
-      #modalBody .text-xs { font-size:13px!important; }
-      #modalBody .text-\[10px\],#modalBody .text-\[11px\] { font-size:12px!important; }
-      #modalBody button { min-height:44px; }
-      #modalBody input,#modalBody select,#modalBody textarea { min-height:46px;font-size:16px!important; }
-      #authScreen { padding:18px!important; }
-      #authScreen label,#authScreen p { font-size:14px!important; }
-      #authScreen input { min-height:49px!important;font-size:16px!important; }
-      .lux-theme-toggle { width:40px;height:40px;flex-basis:40px; }
-    }
-    @media(max-width:390px) {
-      .lux-hero { gap:5px!important; }
-      .lux-hero h2 { font-size:27px!important; }
-      .lux-hero-art { opacity:.8; }
-      #stats>div:not(.col-span-2)>div:last-child { font-size:23px!important; }
-      #authHeader { gap:5px!important; }
-    }
-    @media(prefers-reduced-motion:reduce) { *,*::before,*::after { transition:none!important; } }
-  </style>
-
 </head>
 <body class="bg-slate-50 text-slate-800 min-h-screen pb-24">
+
+  <div id="splash" class="serif">12 Bina<small>Yüklənir…</small></div>
 
   <!-- GİRİŞ / QEYDİYYAT EKRANI -->
   <div id="authScreen" class="hidden min-h-screen flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-sm w-full p-5 shadow-xl space-y-4">
       <div class="flex items-center gap-2.5">
-        <img src="favicon.svg" alt="" class="w-10 h-10 rounded-2xl" />
         <div>
-          <h1 class="text-base font-bold text-slate-900">12 Bina Elektrik</h1>
-          <p class="text-[11px] text-slate-500">Borc və Ödəniş Nəzarəti</p>
+          <h1 class="text-3xl text-slate-900">12 Bina</h1>
+          <p class="text-[11px] text-slate-500">Elektrik borcu və ödənişlər</p>
         </div>
       </div>
       <div class="grid grid-cols-2 gap-1 bg-slate-100 rounded-xl p-1 text-sm font-semibold">
@@ -271,41 +131,20 @@
     <header class="bg-white/90 backdrop-blur border-b border-slate-200 sticky top-0 z-30">
       <div class="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
         <div class="flex items-center gap-2.5">
-          <img src="favicon.svg" alt="" class="w-10 h-10 rounded-2xl shadow-sm" />
           <div>
-            <h1 class="text-base font-bold text-slate-900 leading-tight">12 Bina Elektrik</h1>
-            <p class="text-[11px] text-slate-500">Borc və Ödəniş Nəzarəti</p>
+            <h1 class="text-xl text-slate-900 leading-tight whitespace-nowrap">12 Bina</h1>
+            <p class="text-[11px] text-slate-500">Elektrik hesabı</p>
           </div>
         </div>
         <div id="authHeader" class="flex items-center gap-2"></div>
       </div>
     </header>
 
-    <section id="premiumHero" class="max-w-5xl mx-auto px-4 pt-7">
-      <div class="lux-hero">
-        <div class="lux-hero-copy">
-          <div class="lux-eyebrow"><span class="lux-live-dot"></span> ELEKTRİK İDARƏETMƏ PLATFORMASI</div>
-          <h2>İdarəetmə.<br><em>Nəzarət. Etibar.</em></h2>
-          <p>Binalar üzrə borc və ödənişlərinizi vahid məkandan izləyin.</p>
-          <div class="lux-hero-meta"><span><i data-lucide="shield-check"></i> Təhlükəsiz idarəetmə</span><span><i data-lucide="calendar-days"></i> Canlı maliyyə xülasəsi</span></div>
-        </div>
-        <div class="lux-hero-art" aria-hidden="true">
-          <div class="lux-orbit lux-orbit-one"></div><div class="lux-orbit lux-orbit-two"></div>
-          <div class="lux-building-mark"><i data-lucide="building-2"></i><b>12</b><small>BİNA</small></div>
-          <div class="lux-float lux-float-top"><i data-lucide="zap"></i> ELEKTRİK</div>
-          <div class="lux-float lux-float-bottom"><i data-lucide="activity"></i> NƏZARƏT SİSTEMİ</div>
-        </div>
-      </div>
-    </section>
-
-    <main class="max-w-5xl mx-auto px-4 pt-5 space-y-5">
-      <div class="lux-section-heading"><div><span class="lux-kicker">MALİYYƏ İCMALI</span><h2>Ümumi vəziyyət</h2></div><span class="lux-heading-note"><i data-lucide="refresh-cw"></i> Məlumatlar yenilənir</span></div>
+    <main class="max-w-5xl mx-auto px-4 pt-5 space-y-4">
       <section id="kinds" class="grid grid-cols-2 gap-1 bg-slate-200/70 rounded-xl p-1 text-xs font-semibold"></section>
       <section id="stats" class="grid grid-cols-2 gap-3"></section>
       <section id="meterKeeper" class="hidden"></section>
-      <div class="lux-section-heading lux-tools-heading"><div><span class="lux-kicker">İŞ ALƏTLƏRİ</span><h2>Əməliyyatlar</h2></div></div>
       <section id="actions" class="flex flex-wrap gap-2"></section>
-      <div class="lux-section-heading lux-building-heading"><div><span class="lux-kicker">PORTFELİNİZ</span><h2>Bina portfeli</h2><p>İzlədiyiniz binaların maliyyə vəziyyəti</p></div><div class="lux-building-icon"><i data-lucide="blocks"></i></div></div>
       <section id="filters" class="flex flex-wrap gap-2"></section>
       <section id="combinePanel" class="hidden bg-indigo-50/70 border border-indigo-200 rounded-2xl p-3.5">
         <p class="text-xs font-semibold text-indigo-900 mb-2">Birləşdirmək istədiyiniz binaları seçin:</p>
@@ -664,47 +503,6 @@
     // ekranda sətirlər: birləşmiş qrup bir dəfə
     const units = ids => [...new Set(ids.map(groupOf).map(g => g.join(',')))].map(k => k.split(',').map(Number));
 
-
-    // ---------- görünüş rejimi: avtomatik / gündüz / gecə ----------
-    const THEME_KEY = '12bina_theme_mode';
-    let themeMode = 'auto';
-    try { themeMode = localStorage.getItem(THEME_KEY) || 'auto'; } catch {}
-    if (!['auto', 'light', 'dark'].includes(themeMode)) themeMode = 'auto';
-
-    function resolvedTheme() {
-      if (themeMode === 'light' || themeMode === 'dark') return themeMode;
-      return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-    }
-    function applyTheme() {
-      const actual = resolvedTheme();
-      document.documentElement.dataset.theme = actual;
-      document.documentElement.style.colorScheme = actual;
-      const meta = document.querySelector('meta[name="theme-color"]');
-      if (meta) meta.content = actual === 'dark' ? '#101827' : '#f3f5f8';
-      updateThemeButton();
-    }
-    function updateThemeButton() {
-      const btn = document.getElementById('themeToggle');
-      if (!btn) return;
-      const labels = { auto: 'Avtomatik', light: 'Gündüz', dark: 'Gecə' };
-      const icons = { auto: '◐', light: '☀', dark: '☾' };
-      btn.textContent = icons[themeMode];
-      btn.title = 'Mövzu: ' + labels[themeMode] + ' — dəyişmək üçün basın';
-      btn.setAttribute('aria-label', 'Mövzu: ' + labels[themeMode] + '. Dəyişmək üçün basın.');
-    }
-    function cycleTheme() {
-      const order = ['auto', 'light', 'dark'];
-      themeMode = order[(order.indexOf(themeMode) + 1) % order.length];
-      try { localStorage.setItem(THEME_KEY, themeMode); } catch {}
-      applyTheme();
-    }
-    applyTheme();
-    if (window.matchMedia) {
-      const colorPreference = window.matchMedia('(prefers-color-scheme: dark)');
-      if (colorPreference.addEventListener) colorPreference.addEventListener('change', () => { if (themeMode === 'auto') applyTheme(); });
-      else if (colorPreference.addListener) colorPreference.addListener(() => { if (themeMode === 'auto') applyTheme(); });
-    }
-
     function render() {
       compute();
       $('kinds').innerHTML = Object.entries(KINDS).map(([k, name]) =>
@@ -718,25 +516,19 @@
       const g = general(), total = state.grand;
 
       $('authHeader').innerHTML = `
-        <button onclick="openProfile()" class="text-right">
-          <div class="text-xs font-bold text-slate-900">${esc(me.name)}</div>
+        <button onclick="openProfile()" class="text-right min-w-0">
+          <div class="text-xs font-bold text-slate-900 truncate max-w-[40vw]">${esc(me.name)}</div>
           <div class="text-[10px] text-indigo-600 font-semibold">${roleName(me.role)} • Profil</div>
         </button>
-        <button id="themeToggle" onclick="cycleTheme()" title="Mövzu: avtomatik" aria-label="Mövzunu dəyiş" class="lux-theme-toggle">◐</button>
         <button onclick="logout()" title="Çıxış" class="p-2 rounded-xl bg-slate-100 text-slate-600"><i data-lucide="log-out" class="w-4 h-4"></i></button>`;
-      updateThemeButton();
 
-      const stat = (title, value, color) => `<div class="bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-sm">
-        <div class="text-xs text-slate-500 font-medium mb-1">${title}</div><div class="text-base sm:text-2xl font-bold ${color}">${fmt(value)}</div></div>`;
-      // köhnə borc ayrıca göstərilmir, yalnız cəmin içindədir
-      $('stats').innerHTML =
-        stat('Ödənilən', total.paid, 'text-emerald-600') +
-        stat('Qalıq Borc', g.left + total.left, 'text-rose-600') +
-        `<div class="col-span-2 flex flex-wrap justify-between gap-x-4 text-[11px] text-slate-500 px-1">
-          <span>${KINDS.bina} borcu: <b class="text-slate-700">${fmt(state.leftBy.bina)}</b></span>
-          <span>Ev borcları: <b class="text-slate-700">${fmt(state.leftBy.sayqac)}</b></span>
-          <span>Köhnə borc: <b class="text-slate-700">${fmt(g.left)}</b></span></div>` +
-        (total.overdue ? `<div class="col-span-2 text-xs font-semibold text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2">Vaxtı keçmiş borc: ${fmt(total.overdue)}</div>` : '');
+      // köhnə borc ayrıca kart deyil, cəmin içindədir
+      const row = (name, value) => `<div><dt>${name}</dt><dd>${fmt(value)}</dd></div>`;
+      $('stats').innerHTML = `<div class="hero">
+        <div class="text-slate-500 text-xs">Qalıq borc</div>
+        <div class="sum serif">${fmt(g.left + total.left)}</div>
+        <dl>${row('Ödənilən', total.paid)}${row(KINDS.bina + ' borcu', state.leftBy.bina)}${row('Ev borcları', state.leftBy.sayqac)}${row('Köhnə borc', g.left)}</dl></div>` +
+        (total.overdue ? `<div class="text-xs font-semibold text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2 mt-2">Vaxtı keçmiş borc: ${fmt(total.overdue)}</div>` : '');
 
       $('actions').innerHTML =
         btn('Ödəniş yaz', 'openPayment(null)', 'bg-emerald-600 text-white', 'plus-circle') +
@@ -762,11 +554,9 @@
       icons();
     }
 
-    const numbers = t => `<div class="grid grid-cols-3 gap-2 text-center bg-slate-50 rounded-xl p-2.5">
-      <div><div class="text-[10px] text-slate-400">Bu aya olan borc</div><div class="text-xs font-bold">${fmt(t.monthDue)}</div></div>
-      <div><div class="text-[10px] text-slate-400">Ödənilən</div><div class="text-xs font-bold text-emerald-600">${fmt(t.monthPaid)}</div></div>
-      <div><div class="text-[10px] text-slate-400">Qalıq</div><div class="text-xs font-bold ${t.left ? 'text-rose-600' : 'text-slate-500'}">${fmt(t.left)}</div></div>
-    </div>`;
+    const numbers = t => `<div class="border-t border-slate-200 pt-2">${[
+      ['Bu aya olan borc', t.monthDue, ''], ['Ödənilən', t.monthPaid, 'text-emerald-600'], ['Qalıq', t.left, t.left ? 'text-rose-600' : '']
+    ].map(([n, v, c]) => `<div class="flex justify-between gap-3 py-1 text-xs"><span class="text-slate-500">${n}</span><b class="${c}">${fmt(v)}</b></div>`).join('')}</div>`;
 
     // yazılan ev borcu: bu ay və cəmi
     const written = id => {
@@ -796,7 +586,7 @@
       return `<div onclick="showBuilding(${id})" class="cursor-pointer rounded-2xl p-4 border ${border} shadow-sm space-y-3">
         <div class="flex items-center justify-between gap-2">
           <div class="flex items-center gap-2.5">
-            <img src="favicon.svg" alt="" class="w-9 h-9 rounded-xl" />
+            <span class="num serif">${esc(label(id))}</span>
             <div><h3 class="font-bold text-slate-900">${esc(bName(id))}</h3><p class="text-[11px] text-slate-400">${c.count} ödəniş</p></div>
           </div>
           <span class="px-2.5 py-1 rounded-full text-[11px] font-bold ${color}">${text}</span>
