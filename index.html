@@ -118,6 +118,119 @@
     @media(prefers-reduced-motion:reduce) { *,*::before,*::after { transition:none!important;scroll-behavior:auto!important; } }
   </style>
 
+
+  <style id="accessible-theme-and-mobile-polish">
+    :root {
+      --ui-bg:#f3f5f8; --ui-surface:#ffffff; --ui-surface-2:#f7f9fb;
+      --ui-text:#1b293b; --ui-muted:#68778a; --ui-line:#e1e7ee;
+      --ui-soft:#edf1f5; --ui-shadow:0 7px 22px rgba(22,39,60,.055);
+      --ui-modal:#ffffff; --ui-input:#ffffff; --ui-accent:#243b58;
+    }
+    html[data-theme="dark"] {
+      --ui-bg:#0d1521; --ui-surface:#152131; --ui-surface-2:#1b2a3c;
+      --ui-text:#edf2f8; --ui-muted:#a9b6c6; --ui-line:#2a3a4e;
+      --ui-soft:#202f42; --ui-shadow:0 8px 24px rgba(0,0,0,.20);
+      --ui-modal:#172536; --ui-input:#101d2c; --ui-accent:#d6b77e;
+    }
+    html[data-theme="light"] body { background:var(--ui-bg)!important;color:var(--ui-text)!important; }
+    html[data-theme="dark"] body { background:var(--ui-bg)!important;color:var(--ui-text)!important; }
+    body { background:var(--ui-bg)!important;color:var(--ui-text)!important; }
+    #app main { color:var(--ui-text)!important; }
+    .lux-section-heading h2, #buildingsGrid h3 { color:var(--ui-text)!important; }
+    .lux-section-heading p,.lux-heading-note { color:var(--ui-muted)!important; }
+    #stats>div:not(.col-span-2) { background:var(--ui-surface)!important;border-color:var(--ui-line)!important;box-shadow:var(--ui-shadow)!important; }
+    #stats>div:not(.col-span-2)>div:first-child { color:var(--ui-muted)!important; }
+    #stats>.col-span-2 { background:var(--ui-soft)!important;color:var(--ui-muted)!important; }
+    #stats>.col-span-2 b { color:var(--ui-text)!important; }
+    #kinds { background:var(--ui-soft)!important;border-color:var(--ui-line)!important; }
+    #kinds button { color:var(--ui-muted)!important; }
+    #kinds button.bg-white { background:var(--ui-surface)!important;color:var(--ui-text)!important; }
+    #actions button:not(:first-child),#filters button.bg-white {
+      background:var(--ui-surface)!important;color:var(--ui-text)!important;border-color:var(--ui-line)!important;
+    }
+    #buildingsGrid>div { background:var(--ui-surface)!important;border-color:var(--ui-line)!important;color:var(--ui-text)!important;box-shadow:var(--ui-shadow)!important; }
+    #buildingsGrid .bg-slate-50 { background:var(--ui-surface-2)!important;border-color:var(--ui-line)!important; }
+    #buildingsGrid .text-slate-500,#buildingsGrid .text-slate-400 { color:var(--ui-muted)!important; }
+    #combinePanel { background:var(--ui-surface-2)!important;border-color:var(--ui-line)!important; }
+    #combinePanel p { color:var(--ui-text)!important; }
+    #modal>div { background:var(--ui-modal)!important;border-color:var(--ui-line)!important;color:var(--ui-text)!important; }
+    #modal>div>div:first-child { background:var(--ui-modal)!important;border-color:var(--ui-line)!important; }
+    #modalTitle { color:var(--ui-text)!important; }
+    #modalBody { color:var(--ui-text)!important; }
+    #modalBody input,#modalBody select,#modalBody textarea {
+      color:var(--ui-text)!important;background:var(--ui-input)!important;border-color:var(--ui-line)!important;
+    }
+    #modalBody label,#modalBody .text-slate-600,#modalBody .text-slate-700 { color:var(--ui-text)!important; }
+    #modalBody .text-slate-400,#modalBody .text-slate-500 { color:var(--ui-muted)!important; }
+    #receiptModal>div { background:var(--ui-modal)!important;color:var(--ui-text)!important; }
+    #receiptModal .text-slate-700 { color:var(--ui-text)!important; }
+    #receiptImgBox { background:var(--ui-surface-2)!important;border-color:var(--ui-line)!important; }
+    .lux-theme-toggle {
+      width:38px;height:38px;flex:0 0 38px;display:grid;place-items:center;
+      border-radius:12px;border:1px solid rgba(255,255,255,.20);
+      background:rgba(255,255,255,.10);color:#f4dfb6;font-size:19px;font-weight:700;
+      cursor:pointer;transition:background .2s,transform .2s;
+    }
+    .lux-theme-toggle:hover { background:rgba(255,255,255,.19);transform:translateY(-1px); }
+    html[data-theme="dark"] #app header { background:rgba(8,16,27,.97)!important; }
+    html[data-theme="dark"] .lux-section-heading h2 { color:#edf2f8!important; }
+    html[data-theme="dark"] .lux-building-icon { background:#24354a;color:#e0c38f; }
+    html[data-theme="dark"] #actions button:not(:first-child) { background:var(--ui-surface)!important;color:var(--ui-text)!important;border-color:var(--ui-line)!important; }
+    html[data-theme="dark"] #buildingsGrid .text-slate-700,
+    html[data-theme="dark"] #buildingsGrid .text-slate-800 { color:var(--ui-text)!important; }
+    html[data-theme="dark"] #modal .border-slate-100,
+    html[data-theme="dark"] #modal .border-slate-200 { border-color:var(--ui-line)!important; }
+    html[data-theme="dark"] #modal .bg-slate-50,
+    html[data-theme="dark"] #modal .bg-slate-100 { background:var(--ui-surface-2)!important; }
+    html[data-theme="dark"] #modal .text-slate-900,
+    html[data-theme="dark"] #modal .text-slate-800 { color:var(--ui-text)!important; }
+    html[data-theme="dark"] #authScreen { background:radial-gradient(circle at 18% 15%,rgba(201,169,110,.14),transparent 27rem),linear-gradient(135deg,#070e18,#15263a)!important; }
+
+    /* Mobile readability: larger labels, values, buttons and comfortable tap targets. */
+    @media(max-width:640px) {
+      body { font-size:16px!important; }
+      #app header h1 { font-size:16px!important; }
+      #app header p { font-size:12px!important; }
+      #authHeader button:first-child div:first-child { font-size:13px!important; }
+      #authHeader button:first-child div:last-child { font-size:11px!important; }
+      .lux-hero-copy>p { font-size:14px!important;line-height:1.5; }
+      .lux-eyebrow,.lux-kicker { font-size:10px!important;letter-spacing:.13em; }
+      .lux-hero-meta { font-size:11px!important;line-height:1.4; }
+      .lux-section-heading h2 { font-size:20px!important; }
+      .lux-section-heading p { font-size:13px!important;line-height:1.45; }
+      .lux-heading-note { font-size:11px!important; }
+      #kinds button { font-size:13px!important;min-height:44px; }
+      #stats>div:not(.col-span-2) { min-height:100px!important;padding:15px!important; }
+      #stats>div:not(.col-span-2)>div:first-child { font-size:12px!important;letter-spacing:.045em;line-height:1.35; }
+      #stats>div:not(.col-span-2)>div:last-child { font-size:25px!important; }
+      #stats>.col-span-2 { font-size:13px!important;line-height:1.6; }
+      #actions button,#filters button { min-height:44px!important;padding:11px 14px!important;font-size:13px!important; }
+      #buildingsGrid h3 { font-size:16px!important; }
+      #buildingsGrid { font-size:14px!important; }
+      #buildingsGrid .text-xs { font-size:13px!important; }
+      #buildingsGrid .text-\[10px\],#buildingsGrid .text-\[11px\] { font-size:12px!important; }
+      #combinePanel p { font-size:13px!important; }
+      #modalTitle { font-size:19px!important; }
+      #modalBody { font-size:15px!important;line-height:1.55; }
+      #modalBody .text-xs { font-size:13px!important; }
+      #modalBody .text-\[10px\],#modalBody .text-\[11px\] { font-size:12px!important; }
+      #modalBody button { min-height:44px; }
+      #modalBody input,#modalBody select,#modalBody textarea { min-height:46px;font-size:16px!important; }
+      #authScreen { padding:18px!important; }
+      #authScreen label,#authScreen p { font-size:14px!important; }
+      #authScreen input { min-height:49px!important;font-size:16px!important; }
+      .lux-theme-toggle { width:40px;height:40px;flex-basis:40px; }
+    }
+    @media(max-width:390px) {
+      .lux-hero { gap:5px!important; }
+      .lux-hero h2 { font-size:27px!important; }
+      .lux-hero-art { opacity:.8; }
+      #stats>div:not(.col-span-2)>div:last-child { font-size:23px!important; }
+      #authHeader { gap:5px!important; }
+    }
+    @media(prefers-reduced-motion:reduce) { *,*::before,*::after { transition:none!important; } }
+  </style>
+
 </head>
 <body class="bg-slate-50 text-slate-800 min-h-screen pb-24">
 
@@ -186,11 +299,14 @@
     </section>
 
     <main class="max-w-5xl mx-auto px-4 pt-5 space-y-5">
-      <div class="lux-section-heading"><div><span class="lux-kicker">MALİYYƏ İCMALI</span><h2>Ümumi vəziyyət</h2></div><span class="lux-heading-note"><i data-lucide="refresh-cw"></i> Məlumatlar yenilənir</span></div>\n      <section id="kinds" class="grid grid-cols-2 gap-1 bg-slate-200/70 rounded-xl p-1 text-xs font-semibold"></section>
+      <div class="lux-section-heading"><div><span class="lux-kicker">MALİYYƏ İCMALI</span><h2>Ümumi vəziyyət</h2></div><span class="lux-heading-note"><i data-lucide="refresh-cw"></i> Məlumatlar yenilənir</span></div>
+      <section id="kinds" class="grid grid-cols-2 gap-1 bg-slate-200/70 rounded-xl p-1 text-xs font-semibold"></section>
       <section id="stats" class="grid grid-cols-2 gap-3"></section>
       <section id="meterKeeper" class="hidden"></section>
-      <div class="lux-section-heading lux-tools-heading"><div><span class="lux-kicker">İŞ ALƏTLƏRİ</span><h2>Əməliyyatlar</h2></div></div>\n      <section id="actions" class="flex flex-wrap gap-2"></section>
-      <div class="lux-section-heading lux-building-heading"><div><span class="lux-kicker">PORTFELİNİZ</span><h2>Bina portfeli</h2><p>İzlədiyiniz binaların maliyyə vəziyyəti</p></div><div class="lux-building-icon"><i data-lucide="blocks"></i></div></div>\n      <section id="filters" class="flex flex-wrap gap-2"></section>
+      <div class="lux-section-heading lux-tools-heading"><div><span class="lux-kicker">İŞ ALƏTLƏRİ</span><h2>Əməliyyatlar</h2></div></div>
+      <section id="actions" class="flex flex-wrap gap-2"></section>
+      <div class="lux-section-heading lux-building-heading"><div><span class="lux-kicker">PORTFELİNİZ</span><h2>Bina portfeli</h2><p>İzlədiyiniz binaların maliyyə vəziyyəti</p></div><div class="lux-building-icon"><i data-lucide="blocks"></i></div></div>
+      <section id="filters" class="flex flex-wrap gap-2"></section>
       <section id="combinePanel" class="hidden bg-indigo-50/70 border border-indigo-200 rounded-2xl p-3.5">
         <p class="text-xs font-semibold text-indigo-900 mb-2">Birləşdirmək istədiyiniz binaları seçin:</p>
         <div id="combineChips" class="flex flex-wrap gap-1.5"></div>
@@ -548,6 +664,47 @@
     // ekranda sətirlər: birləşmiş qrup bir dəfə
     const units = ids => [...new Set(ids.map(groupOf).map(g => g.join(',')))].map(k => k.split(',').map(Number));
 
+
+    // ---------- görünüş rejimi: avtomatik / gündüz / gecə ----------
+    const THEME_KEY = '12bina_theme_mode';
+    let themeMode = 'auto';
+    try { themeMode = localStorage.getItem(THEME_KEY) || 'auto'; } catch {}
+    if (!['auto', 'light', 'dark'].includes(themeMode)) themeMode = 'auto';
+
+    function resolvedTheme() {
+      if (themeMode === 'light' || themeMode === 'dark') return themeMode;
+      return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    }
+    function applyTheme() {
+      const actual = resolvedTheme();
+      document.documentElement.dataset.theme = actual;
+      document.documentElement.style.colorScheme = actual;
+      const meta = document.querySelector('meta[name="theme-color"]');
+      if (meta) meta.content = actual === 'dark' ? '#101827' : '#f3f5f8';
+      updateThemeButton();
+    }
+    function updateThemeButton() {
+      const btn = document.getElementById('themeToggle');
+      if (!btn) return;
+      const labels = { auto: 'Avtomatik', light: 'Gündüz', dark: 'Gecə' };
+      const icons = { auto: '◐', light: '☀', dark: '☾' };
+      btn.textContent = icons[themeMode];
+      btn.title = 'Mövzu: ' + labels[themeMode] + ' — dəyişmək üçün basın';
+      btn.setAttribute('aria-label', 'Mövzu: ' + labels[themeMode] + '. Dəyişmək üçün basın.');
+    }
+    function cycleTheme() {
+      const order = ['auto', 'light', 'dark'];
+      themeMode = order[(order.indexOf(themeMode) + 1) % order.length];
+      try { localStorage.setItem(THEME_KEY, themeMode); } catch {}
+      applyTheme();
+    }
+    applyTheme();
+    if (window.matchMedia) {
+      const colorPreference = window.matchMedia('(prefers-color-scheme: dark)');
+      if (colorPreference.addEventListener) colorPreference.addEventListener('change', () => { if (themeMode === 'auto') applyTheme(); });
+      else if (colorPreference.addListener) colorPreference.addListener(() => { if (themeMode === 'auto') applyTheme(); });
+    }
+
     function render() {
       compute();
       $('kinds').innerHTML = Object.entries(KINDS).map(([k, name]) =>
@@ -565,7 +722,9 @@
           <div class="text-xs font-bold text-slate-900">${esc(me.name)}</div>
           <div class="text-[10px] text-indigo-600 font-semibold">${roleName(me.role)} • Profil</div>
         </button>
+        <button id="themeToggle" onclick="cycleTheme()" title="Mövzu: avtomatik" aria-label="Mövzunu dəyiş" class="lux-theme-toggle">◐</button>
         <button onclick="logout()" title="Çıxış" class="p-2 rounded-xl bg-slate-100 text-slate-600"><i data-lucide="log-out" class="w-4 h-4"></i></button>`;
+      updateThemeButton();
 
       const stat = (title, value, color) => `<div class="bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-sm">
         <div class="text-xs text-slate-500 font-medium mb-1">${title}</div><div class="text-base sm:text-2xl font-bold ${color}">${fmt(value)}</div></div>`;
