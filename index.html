@@ -1049,82 +1049,61 @@
     }
 
     // ---------- hesabat ----------
-    // Hər iki növ eyni anda hesablanır. borc - ödənilən = qalıq (hər sətirdə).
-    function reportData(m) {
+    // ekranda, Excel-də və WhatsApp-da eyni qısa mətn
+    function reportData() {
       const all = state.buildings.map(b => b.id);
       const binaIds = state.kind === 'bina' ? visibleIds() : all;
-      const sections = [['bina', binaIds], ['sayqac', meterBuildings()]].map(([kind, ids]) => {
-        computeKind(kind);
-        const pays = state.payments.filter(p => p.kind === kind && !p.archived && ids.includes(p.building_id) && p.date.startsWith(m));
-        const monthDue = list => list.reduce((s, id) => s + state.calc[id].debts.filter(d => d.month === m).reduce((a, d) => a + d.total, 0), 0);
-        const monthPaid = list => pays.filter(p => list.includes(p.building_id)).reduce((s, p) => s + cents(p.amount), 0);
-        const row = list => ({ name: list.map(bName).join(' + '), ...totals(list), month: monthDue(list), monthPaid: monthPaid(list) });
-        return { kind, pays, total: row(ids), units: units(ids).map(row), buildings: ids.map(id => row([id])) };
-      });
+      computeKind('bina');
+      const bina = totals(binaIds);
+      const rows = units(binaIds).map(u => ({ name: u.map(bName).join(' + '), ...totals(u) }));
+      computeKind('sayqac');
+      const meter = totals(meterBuildings());
       compute(); // ekrandakı hesabı geri qaytarır
 
-      const full = binaIds.length === all.length; // köhnə borc yalnız bütün binalar üzrə hesabatda
-      const summary = sections.map(x => [KINDS[x.kind], x.total.debt, x.total.debt - x.total.left, x.total.left]);
-      const surplus = sections.reduce((s, x) => s + x.total.surplus, 0);
-      const old = cents(state.oldDebt);
-      if (full) summary.push(['Köhnə borc', old, Math.min(old, surplus), Math.max(0, old - surplus)]);
-      summary.push(['CƏMİ', ...[1, 2, 3].map(i => summary.reduce((s, r) => s + r[i], 0))]);
-      const extra = full ? Math.max(0, surplus - old) : surplus;
-      return { sections, summary, extra, full };
+      // köhnə borc yalnız bütün binalar üzrə hesabatda
+      const sums = [[KINDS.sayqac, meter.debt, meter.debt - meter.left, meter.left]];
+      if (binaIds.length === all.length) {
+        const old = cents(state.oldDebt), paid = Math.min(old, bina.surplus + meter.surplus);
+        sums.push(['Köhnə borc', old, paid, old - paid]);
+      }
+      return { rows, sums, total: bina.left + sums.reduce((s, x) => s + x[3], 0) };
+    }
+
+    function reportText() {
+      const r = reportData();
+      return [`12 Bina — elektrik borcu (${today()})`, '',
+        `${KINDS.bina}, qalıq:`,
+        ...r.rows.map(x => `${x.name}: ${fmt(x.left)}${x.overdue ? ' (vaxtı keçib)' : ''}`), '',
+        ...r.sums.map(([name, debt, paid, left]) => `${name}: borc ${fmt(debt)}, ödənilən ${fmt(paid)}, qalıq ${fmt(left)}`),
+        `CƏMİ: borc qalıq ${fmt(r.total)}`].join('\n');
     }
 
     function openReport() {
       if (!visibleIds().length) return alert('Əvvəlcə bina seçin');
-      const r = reportData(today().slice(0, 7));
       show('Hesabat', `
-        <p class="text-xs text-slate-500">${r.full ? 'Bütün binalar üzrə, bu günə.' : 'Xüsusi sərfiyyat: ekranda seçilmiş binalar. Köhnə borc daxil deyil.'}</p>
-        ${r.summary.map(([name, debt, paid, left]) => `<div class="border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs ${name === 'CƏMİ' ? 'bg-indigo-50' : ''}">
-          <b>${name}</b>
-          <div class="flex justify-between"><span class="text-slate-500">Borc</span><b>${fmt(debt)}</b></div>
-          <div class="flex justify-between"><span class="text-slate-500">Ödənilən</span><b class="text-emerald-600">${fmt(paid)}</b></div>
-          <div class="flex justify-between"><span class="text-slate-500">Qalıq</span><b class="${left ? 'text-rose-600' : ''}">${fmt(left)}</b></div>
-        </div>`).join('')}
-        ${r.extra ? `<p class="text-xs text-slate-500">Artıq ödəniş (avans): ${fmt(r.extra)}</p>` : ''}
-        ${field('Ay (Excel faylı üçün)', `<select id="repMonth" class="${inputCls}">${monthOptions(today().slice(0, 7))}</select>`)}
+        <div class="border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs whitespace-pre-line">${esc(reportText())}</div>
         ${bigBtn('Excel faylını yüklə', 'exportExcel()', 'bg-emerald-600')}
-        ${bigBtn('Borc siyahısını WhatsApp-a göndər', 'shareWhatsApp()', 'bg-green-600')}`);
+        ${bigBtn('WhatsApp-a göndər', 'shareWhatsApp()', 'bg-green-600')}`);
     }
 
     function exportExcel() {
       if (!window.XLSX) return alert('Excel kitabxanası yüklənmədi. İnterneti yoxlayın.');
-      const m = $('repMonth').value, r = reportData(m), [bina, meter] = r.sections;
-      const azn = c => c / 100;
-      const summary = [['Növ', 'Borc', 'Ödənilən', 'Qalıq'],
-        ...r.summary.map(([n, ...v]) => [n, ...v.map(azn)]),
-        ...(r.extra ? [['Artıq ödəniş (avans)', '', azn(r.extra), '']] : [])];
-      const head = ['Bina', `${monthName(m)} borcu`, `${monthName(m)} ödənişi`, 'Cəmi borc', 'Ödənilən', 'Qalıq'];
-      const line = x => [x.name, azn(x.month), azn(x.monthPaid), azn(x.debt), azn(x.debt - x.left), azn(x.left)];
-      const binaRows = [head, ...bina.units.map(line), line({ ...bina.total, name: 'CƏMİ' })];
-      // ev borclarında ödəniş ümumidir, ona görə bina üzrə yalnız yazılan borc göstərilir
-      const meterRows = [head, ...meter.buildings.map(x => [x.name, azn(x.month), '', azn(x.debt), '', '']), line({ ...meter.total, name: 'CƏMİ' })];
-      const list = [['Tarix', 'Növ', 'Bina', 'Məbləğ', 'Hansı ay', 'Qeyd', 'Yazan'],
-        ...r.sections.flatMap(x => x.pays.map(p => [p.date, KINDS[x.kind],
-          x.kind === 'bina' ? x.units.find(u => u.name.split(' + ').includes(bName(p.building_id)))?.name ?? bName(p.building_id) : 'Ümumi ev borcu',
-          Number(p.amount), p.forMonth ? monthName(p.forMonth) : '', p.note || '', p.by_name || '']))];
+      const r = reportData(), azn = c => c / 100;
+      const rows = [[`12 Bina — elektrik borcu (${today()})`], [],
+        [`${KINDS.bina}`, 'Qalıq'],
+        ...r.rows.map(x => [x.name + (x.overdue ? ' (vaxtı keçib)' : ''), azn(x.left)]), [],
+        ['', 'Borc', 'Ödənilən', 'Qalıq'],
+        ...r.sums.map(([name, ...v]) => [name, ...v.map(azn)]),
+        ['CƏMİ qalıq borc', '', '', azn(r.total)]];
+      const sheet = XLSX.utils.aoa_to_sheet(rows);
+      sheet['!cols'] = [{ wch: 45 }, { wch: 14 }, { wch: 14 }, { wch: 14 }];
       const book = XLSX.utils.book_new();
-      for (const [name, rows] of [['Xülasə', summary], ['Xüsusi sərfiyyat', binaRows], ['Azərişıqda olmayanlar', meterRows], ['Ödənişlər', list]]) {
-        const sheet = XLSX.utils.aoa_to_sheet(rows);
-        sheet['!cols'] = rows[0].map(() => ({ wch: 24 }));
-        XLSX.utils.book_append_sheet(book, sheet, name);
-      }
-      XLSX.writeFile(book, `12-bina-hesabat-${m}.xlsx`);
+      XLSX.utils.book_append_sheet(book, sheet, 'Hesabat');
+      XLSX.writeFile(book, `12-bina-hesabat-${today()}.xlsx`);
     }
 
     function shareWhatsApp() {
-      const r = reportData(today().slice(0, 7)), [bina, meter] = r.sections;
-      const sum = ([name, debt, paid, left]) => `${name}: borc ${fmt(debt)}, ödənilən ${fmt(paid)}, qalıq ${fmt(left)}`;
-      const lines = [`12 Bina — elektrik borcu (${today()})`, '',
-        ...r.summary.map(sum), ...(r.extra ? [`Artıq ödəniş (avans): ${fmt(r.extra)}`] : []),
-        '', `${KINDS.bina}, qalıq:`,
-        ...bina.units.map(x => `${x.name}: ${fmt(x.left)}${x.overdue ? ' (vaxtı keçib)' : ''}`),
-        '', `${KINDS.sayqac}, yazılan borc:`,
-        ...meter.buildings.map(x => `${x.name}: ${fmt(x.debt)}`)];
-      window.open('https://wa.me/?text=' + encodeURIComponent(lines.join('\n')), '_blank', 'noopener');
+      window.open('https://wa.me/?text=' + encodeURIComponent(reportText()), '_blank', 'noopener');
     }
 
     refresh();
